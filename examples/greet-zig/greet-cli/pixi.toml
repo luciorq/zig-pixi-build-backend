@@ -10,7 +10,7 @@ version = "0.1.0"
 backend = { name = "pixi-build-zig", version = "*" }
 
 [package.build-dependencies]
-zig = "0.16.*"
+zig = "0.17.*"
 
 [package.host-dependencies]
 libgreet = { path = "../libgreet" }

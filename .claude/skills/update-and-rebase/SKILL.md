@@ -95,6 +95,20 @@ git log -3 --format='%h %G? %s'                 # G/U = still signed; N = user m
 `commit.gpgsign` is on and the rebase normally re-signs; if `%G?` prints
 `N`, tell the user to re-run `git rebase -f upstream/main` with gpg primed.
 
+**If the gpg agent's cache has expired** (this session cannot answer
+pinentry), `git rebase --continue` hangs on `pinentry-curses` and every
+retry prints `fatal: failed to write commit object`. Recovery:
+1. kill the stuck processes **by PID** (`pgrep -a -x pinentry-curses`,
+   `pgrep -a -x gpg`, `pgrep -a -x git`) — never `pkill -f 'git rebase'`,
+   the pattern matches your own shell's command line and kills it;
+2. `rm .git/rebase-merge/gpg_sign_opt` — the rebase caches `-S` there, and
+   `git -c commit.gpgsign=false rebase --continue` does NOT override it;
+3. continue; the result is unsigned (`N`) — say so, and give the user the
+   re-sign command above. Prefer checking `echo x | timeout 10 gpg --batch
+   --pinentry-mode error --clearsign >/dev/null` BEFORE starting a rebase.
+Also stash uncommitted fork edits first (`git stash`), or the rebase
+refuses to start.
+
 ## Phase 2 — bump crates beyond upstream (only if asked)
 
 Upstream pixi usually trails crates.io by one rattler-build release. Staying
@@ -163,7 +177,28 @@ UPSTREAM_ZIG_VERSION=<new version> pixi run -q bash scripts/compare-upstream-zig
 ```
 
 Fix examples so they compile on BOTH the conda-forge version and the new
-one (conda-forge lags upstream by weeks). Known 0.17 traps: `a ** n` array
+one (conda-forge lags upstream by weeks).
+
+**Bumping the zig pin** (when conda-forge `main` carries the new version):
+change `zig = "0.N.*"` in all six example manifests (hello, zlib, zon-dep,
+libgreet, greet-cli, options-zig — the last one is mirrored in the backend
+doc's "Full example", keep them identical), the `UPSTREAM_ZIG_VERSION`
+default in `scripts/compare-upstream-zig.sh`, and the 0.N references in
+`../pixi/docs/build/backends/pixi-build-zig.md` and the crate's test
+fixtures. Then **re-lock every example** — `pixi publish` solves the build
+env from the pin but never updates the workspace `pixi.lock`, which would
+otherwise keep naming the old zig:
+
+```sh
+for m in examples/hello-zig examples/zlib-zig examples/zon-dep-zig examples/greet-zig examples/options-zig; do
+  PIXI_BUILD_BACKEND_OVERRIDE=pixi-build-zig=$PWD/../pixi/target/debug/pixi-build-zig pixi lock --manifest-path $m/pixi.toml
+done
+```
+
+Artifact filenames/hashes do NOT change on a zig bump (build deps are not
+part of rattler-build's hash); check the built binary's own version string
+instead (`hello-zig` prints it). Also re-diff the feedstock patch list
+between the two lines (the 0.16→0.17 set was identical, 35 patches). Known 0.17 traps: `a ** n` array
 multiplication removed; a missing `--search-prefix` directory fails on
 every version (the backend's script does `mkdir -p`, ad-hoc `zig build`
 calls must too); the first `zig build` against an empty global cache

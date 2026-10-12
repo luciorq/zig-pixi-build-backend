@@ -42,16 +42,19 @@ zig build --build-file .../build.zig --prefix "$PREFIX" --search-prefix "$PREFIX
 
 ## Verified so far (2026-08-13, linux-64 build machine)
 
-Re-verified 2026-10-01 after rebasing the fork onto upstream pixi
-`6f71156de` (pixi 0.81.0, `rattler_build_core` 0.2.15,
-`rattler_build_recipe` 0.1.16, `rattler_conda_types` 0.55 — which renamed
-`Platform` to `Subdir`, ported in the backend) against conda-forge zig
-0.16.0 build 19: backend unit tests (44), the full 16-artifact matrix
-below, the CI layout and binary-format checks, the three native demos and
-the upstream-zig comparison all pass, with build hashes identical to the
-2026-09-30 run. Only the qemu aarch64 execution step was not reproduced
-locally. Previous re-verification: 2026-09-16 on upstream `f14af9ea8`
-(core 0.2.13, recipe 0.1.14, zig build 17).
+Re-verified 2026-10-10 on **zig 0.17.0** (conda-forge build 0, the first
+day it reached `main`) after rebasing the fork onto upstream pixi
+`98535e085` (pixi 0.81.0, `rattler_build_core` 0.2.17,
+`rattler_build_recipe` 0.1.18, `rattler_conda_types` 0.56): backend unit
+tests (46), the 16-artifact matrix below plus the `options-zig` drift test,
+the CI layout and binary-format checks, the three native demos and the
+upstream-zig comparison (official 0.17.0 tarball vs conda-forge 0.17.0,
+glibc-only delta) all pass. Artifact names and hashes are unchanged from
+0.16 by design: `zig` is a build dependency, which rattler-build's hash
+does not cover; the binaries themselves report `zig 0.17.0`. Only the qemu
+aarch64 execution step was not reproduced locally. Previous
+re-verifications: 2026-10-01 on upstream `6f71156de` (core 0.2.15,
+recipe 0.1.16, zig 0.16.0 build 19); 2026-09-16 on `f14af9ea8`.
 
 | target | result | artifact |
 |---|---|---|
@@ -196,14 +199,14 @@ used for releases, sources, issues or dependencies. Use
 
 ## Known gaps / next steps
 
-- **zig 0.17.0** (released 2026-10-01) is not on conda-forge `main` yet
-  (still 0.16.0). The examples already compile with the official 0.17.0
-  tarball for every target the matrix covers
-  (`UPSTREAM_ZIG_VERSION=0.17.0 pixi run -q bash scripts/compare-upstream-zig.sh`);
-  when conda-forge promotes it, bump the `zig = "0.16.*"` pins and the
-  comparison script default. Details in
+- **zig 0.17 bump done (2026-10-10)**: conda-forge `main` promoted 0.17.0
+  and all example pins are `zig = "0.17.*"`; the comparison script defaults
+  to the 0.17.0 tarball. The feedstock's patch set is unchanged from 0.16,
+  so the documented downstream effects still apply. Details in
   [`docs/conda-forge-zig-compiler.md`](docs/conda-forge-zig-compiler.md),
-  "Update 2026-10-03".
+  "Update 2026-10-10". Next 0.17-specific opportunity: `ZIG_LOCAL_PKG_DIR` /
+  `--pkg-path` (new in 0.17) could give URL zon dependencies an offline,
+  pre-fetched story.
 
 - **conda-forge zig patches**: the feedstock's `prefer-shared-libcxx` patch
   makes `zig c++` link a shared libc++ dynamically whenever one sits in the

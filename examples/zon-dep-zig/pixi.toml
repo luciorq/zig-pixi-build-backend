@@ -25,4 +25,4 @@ demo = "zon-dep-zig"
 backend = { name = "pixi-build-zig", version = "*" }
 
 [package.build-dependencies]
-zig = "0.16.*"
+zig = "0.17.*"

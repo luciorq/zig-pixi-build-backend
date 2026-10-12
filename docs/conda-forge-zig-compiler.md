@@ -10,6 +10,9 @@ Re-checked 2026-10-01: build 19 published (2026-09-24), build 20 open;
 Re-checked 2026-10-03: **zig 0.17.0 released** (ziglang.org, 2026-10-01);
 conda-forge `main` still 0.16.0 build 19; examples verified 0.17-ready; see
 "Update 2026-10-03".
+Re-checked 2026-10-10: **conda-forge `main` promoted to 0.17.0** (build 0
+published 2026-10-10, build 1 in the recipe); project pins bumped to
+`0.17.*`; see "Update 2026-10-10".
 
 > **Zig upstream is on Codeberg, not GitHub.** Every `github.com/ziglang/*`
 > repository is a frozen leftover of the 2025-11-26 migration. Use
@@ -322,10 +325,45 @@ Delta against 2026-09-16.
   workspace (cold maker compile into the shared global cache).
 - **Still to do when conda-forge promotes 0.17.0**: bump `zig = "0.16.*"`
   in the four example manifests, bump `UPSTREAM_ZIG_VERSION` default in
-  `scripts/compare-upstream-zig.sh`, re-run the matrix (expect new build
-  hashes), and re-check the feedstock's patch set — the maker/configurer
+  `scripts/compare-upstream-zig.sh`, re-run the matrix (build hashes do
+  **not** change: `zig` is a build dependency and rattler-build's hash
+  covers host dependencies and variants only), and re-check the
+  feedstock's patch set — the maker/configurer
   split and the libc changes may invalidate or add patches (watch
   `recipe/PATCH_MANIFEST.yaml`).
+
+## Update 2026-10-10 — 0.17.0 everywhere; pins bumped
+
+- **conda-forge `main`**: `zig-0.17.0-92359f8_0` / `zig_linux-64-0.17.0-82eaa98_0`
+  published 2026-10-10 01:06 UTC via PR #206 "MNT: zig 0.17.0 release";
+  PR #207 "zig 0.17.0 build 1, bootstrap from conda-forge" merged the same
+  day (`build_number: 1`, not yet published at check time). The recipe
+  pins `llvm_src_version: 22.1.6`, but the published build links against
+  conda-forge's libllvm/LLD 22.1.8: binaries built with it carry
+  `Linker: LLD 22.1.8` in `.comment`, identical to the official tarball's. 0.16.0 (build 20) and
+  0.15.2 remain on `main` for pinning. Branches now: `main`, `dev`,
+  `experimental`, `v0.15.2`.
+- **PyPI** `ziglang` 0.17.0 published 2026-10-08. Upstream `master` is
+  `0.18.0-dev.146+35accc06e`.
+- **Patch set on the 0.17 line is identical to the 0.16 line**: 35 patches,
+  none removed, none added (the `dev`-only `build.zig-03-compiler-step-
+  zig-lib-dir` was already counted). All six downstream-affecting patches
+  from the measured table below remain (`as-needed`, `prefer-shared-libcxx`,
+  `fuse-ld`, `libunwind`, `shr-exact`, `allow-so-scripts`), so the
+  consequences for pixi-build-zig are unchanged and the comparison lane's
+  expected delta stands. `PATCH_MANIFEST.yaml` anchor is now "zig 0.17.0
+  release | build 0 | llvm_version 22": 24 DEFENSIBLE, 11 UNDEFENDED.
+- **Project changes**: `zig = "0.17.*"` in all six example manifests
+  (hello, zlib, zon-dep, libgreet, greet-cli, options-zig — the latter
+  mirrored in the backend doc's "Full example"); `UPSTREAM_ZIG_VERSION`
+  default `0.17.0` in `scripts/compare-upstream-zig.sh`; backend doc and
+  test fixtures reference 0.17; example `pixi.lock` files re-locked
+  (`pixi publish` does not update the workspace lockfile, so a pin bump
+  needs an explicit `pixi lock` per example — the stale locks still named
+  0.16.0 build 15). Artifact filenames/hashes are unchanged by design (see
+  above). No backend code change was required: the
+  shared global cache (2026-10-03) absorbs the first-use maker compile, and
+  the `zig build` contract is unchanged.
 
 ## Feedstock patches: downstream impact (measured 2026-09-30)
 

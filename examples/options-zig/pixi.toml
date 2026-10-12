@@ -27,7 +27,7 @@ version = "0.3.0"
 backend = { name = "pixi-build-zig", version = "*" }
 
 [package.build-dependencies]
-zig = "0.16.*"
+zig = "0.17.*"
 
 [package.build.config]
 # `target` stays at its default (derived from the conda platform) so the

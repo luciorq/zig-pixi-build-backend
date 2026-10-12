@@ -8,30 +8,31 @@ the upstream state the pixi-build-zig fork (`../pixi`, branch
 
 | component | fork (`../pixi`) | upstream pixi `main` | latest published |
 |---|---|---|---|
-| pixi | 0.81.0 | 0.81.0 (tag 2026-09-15) | **0.81.0** |
-| `pixi-build-api-version` | 7 | 7 (lower 7, upper 8) | 7 |
-| `rattler_build_core` | 0.2.15 | 0.2.15 | **0.2.15** (2026-09-30) |
-| `rattler_build_recipe` | 0.1.16 | 0.1.16 | **0.1.16** (2026-09-30) |
-| `rattler_build_jinja` / `_variant_config` | 0.1.16 | 0.1.16 | 0.1.16 |
-| `rattler_build_types` | 0.1.15 | 0.1.15 | 0.1.15 |
-| `rattler_conda_types` | 0.55 | 0.55 | 0.55.0 (2026-09-29) |
-| `rattler` | 0.51 | 0.51 | 0.51.0 (2026-09-29) |
+| pixi | 0.81.0 | 0.81.0 (tag 2026-09-15; `main` unreleased since) | **0.81.0** |
+| `pixi-build-api-version` | 7 | 7 | 7 |
+| `rattler_build_core` | 0.2.17 | 0.2.17 | **0.2.17** (2026-10-07) |
+| `rattler_build_recipe` | 0.1.18 | 0.1.18 | **0.1.18** (2026-10-07) |
+| `rattler_conda_types` | 0.56 | 0.56 | 0.56.2 (2026-10-07) |
+| `rattler` | 0.53 | 0.53 | 0.53 |
 | rattler-build CLI | — | — | **0.76.1** (2026-09-14) |
 
-Fork rebased 2026-10-01 onto upstream `6f71156de` (29 commits absorbed, 9
-fork commits replayed, Cargo.lock-only conflict). Upstream #7123
-(2026-10-01) bumped the whole rattler family (solver 9→10, virtual
-packages 6→8, conda_types 0.52→0.55) and let the caret pins float to
-rattler-build core 0.2.15 / recipe 0.1.16. **Breaking for backends:
-`rattler_conda_types::Platform` is gone, replaced by `Subdir`**
-(`Subdir::current()` returns `Option`; upstream backends use
-`.unwrap_or(Subdir::NoArch)`). The `GenerateRecipe` trait now takes
-`host_platform: Subdir`. Ported in the zig crate (`target.rs`, `main.rs`;
-helper `build_subdir()`); the earlier-flagged recipe 0.1.15 signature
-changes did not affect the crate (none of those functions are called).
+Fork rebased 2026-10-10 onto upstream `98535e085` (40 commits absorbed, 12
+fork commits replayed, Cargo.lock-only conflict). The rattler-build crate
+bumps 0.2.15→0.2.17 / 0.1.16→0.1.18 (#2836, #2848) are dependency-only
+(rattler 0.52 → 0.53, Rust 1.98.1); `macos/link.rs` still untouched since
+2026-08-05. The `GenerateRecipe` signature is unchanged from the 0.55
+`Subdir` port. Upstream #7206 bumped the published backend versions; the
+framework crate `pixi_build_backend` stays 0.1.7.
 
-Previous rebase: 2026-09-16 onto `f14af9ea8` (pixi 0.81.0, core 0.2.13,
-recipe 0.1.14, conda_types 0.52).
+**Signing note**: this rebase ran while the gpg agent's cache had expired,
+so the 12 replayed commits are **unsigned** (`%G?` = N). Re-sign before
+pushing: `git rebase -f upstream/main` with gpg primed (or
+`git rebase --exec 'git commit --amend --no-edit -S' upstream/main`). If a
+rebase stops on the pinentry, delete `.git/rebase-merge/gpg_sign_opt`
+before `--continue`; `-c commit.gpgsign=false` does not override it.
+
+Previous rebases: 2026-10-01 onto `6f71156de` (core 0.2.15, recipe 0.1.16,
+conda_types 0.55 — `Platform`→`Subdir` port); 2026-09-16 onto `f14af9ea8`.
 
 ## pixi 0.79.0 → 0.81.0 (2026-09-03 → 2026-09-15)
 

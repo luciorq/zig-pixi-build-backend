@@ -71,7 +71,10 @@ echo "== run"
 out="$(pixi run --manifest-path "$ex/pixi.toml" -q options 2>&1 | tail -1)"
 echo "      $out"
 check "runs: greeting from -D option"            grep -F 'greeting=drift' <<< "$out"
-check "runs: ReleaseSafe baked in"               grep -F 'optimize=ReleaseSafe' <<< "$out"
+# zig 0.17 renamed the optimize enum tags (ReleaseSafe -> safe); the CLI
+# still accepts -Doptimize=ReleaseSafe, so the baked-in tag is the version
+# dependent part.
+check "runs: ReleaseSafe/safe baked in"          grep -E 'optimize=(ReleaseSafe|safe)( |$)' <<< "$out"
 check "runs: cpu model x86_64_v2"                grep -F 'cpu=x86_64_v2' <<< "$out"
 check "runs: env value baked in"                 grep -F 'env=drift-test' <<< "$out"
 check "runs: banner from extra-input-globs asset" grep -F 'banner=drift-banner' <<< "$out"
