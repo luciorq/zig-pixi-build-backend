@@ -365,6 +365,51 @@ Delta against 2026-09-16.
   shared global cache (2026-10-03) absorbs the first-use maker compile, and
   the `zig build` contract is unchanged.
 
+## Update 2026-12-03 — 0.17.1 build 1; as-needed and libc++ probe reworked
+
+- **conda-forge `main`**: zig 0.17.1 (upstream release 2026-11-02),
+  `zig-0.17.1-*_1` / `zig_impl_linux-64-0.17.1-409414a_1`. PR #244
+  (2026-11-12) moved to 0.17.1 and dropped the
+  `Sema.zig-shr-exact-safety-downgrade` patch (0.17.1 emits `.shr` itself);
+  PR #261 (2026-11-27) is build 1: zstd 1.6 rebuild and bootstrap from
+  conda-forge `zig_impl` 0.17.1. `dev` keeps getting daily
+  `0.18.0-dev` snapshot bumps (#260–#267).
+- **As-needed patch replaced** (PR #212, 2026-10-13, fixes feedstock
+  #209): `linux/Lld.zig-no-unconditional-as-needed-glibc-bundled` is gone;
+  `Lld.zig-glibc-libs-honour-no-as-needed` keeps the default `--as-needed`
+  and only brackets glibc stubs the caller asked for under
+  `--no-as-needed`, on every host. **Measured**: the comparison lane against
+  the official 0.17.1 tarball now shows *identical* `NEEDED` sets for all
+  five linux-64 examples (zlib-zig, greet-cli:
+  `ld-linux-x86-64.so.2 libc.so.6 libpthread.so.0` + their own libs). The
+  `only-conda={libdl libm libresolv librt libutil}` delta recorded below
+  no longer appears.
+- **Shared libc++ probe now macOS-only and opt-in** (PR #222,
+  2026-10-21, fixes #220): default is zig's static libc++ everywhere;
+  the probe is darwin-only with a target-arch slice check, and the osx
+  activation sets `ZIG_LIBCXX=shared` only under `CONDA_BUILD`
+  (rattler-build sets it). Linux and Windows no longer probe. The
+  backend's `warn_shared_libcxx` check (bash, native builds, looks for
+  `libc++.so*` *and* `libc++*.dylib`) was therefore a false alarm on
+  linux. Changed the same day: the warning is generated for native macOS
+  builds only and fires only when `ZIG_LIBCXX=shared` at run time and
+  `libc++.1.dylib`/`libc++.dylib` is in `$BUILD_PREFIX/lib`;
+  `env = { ZIG_LIBCXX = "static" }` opts out (the activation only sets the
+  variable when it is empty). Verified against the patch source
+  (`libcxx_shared.zig`: `isDarwin`, exact `"shared"`, Mach-O cputype
+  check) and rattler-build's activation (`CONDA_BUILD=1`); not executed on
+  a mac.
+- **Windows C++** (PRs #214, #217): win-64 `zig c++` defaults to
+  `x86_64-windows-msvc` with libc++ on vcruntime (no libc++abi); the
+  MinGW libstdc++ route is opt-in via `ZIG_WIN_ABI=gnu`. The backend
+  passes an explicit `-gnu` triple, so its C++ path is unaffected.
+- `PATCH_MANIFEST.yaml`: 34 patches (24 DEFENSIBLE, 12 UNDEFENDED rows);
+  its anchor still reads "zig 0.17.0 release | build 0", so the scores
+  predate the 0.17.1 changes.
+- **Project changes**: example `pixi.lock` files updated to 0.17.1 build
+  1; `UPSTREAM_ZIG_VERSION` default `0.17.1`. Artifact filenames and
+  hashes unchanged (16/16), as expected for a build-dep change.
+
 ## Feedstock patches: downstream impact (measured 2026-09-30)
 
 The feedstock carries ~30 patches (`recipe/PATCH_MANIFEST.yaml`, scored
@@ -377,12 +422,12 @@ from `ziglang.org/download/index.json` (sha256 verified), on linux-64.
 
 | patch (selector) | measured effect |
 |---|---|
-| `linux/Lld.zig-no-unconditional-as-needed-glibc-bundled` (linux) | **every dynamically linked linux binary gains `NEEDED` libm, libresolv, libpthread, libdl, librt, libutil**. Upstream: libc only (plus ld-linux/libpthread for Zig binaries). Our `zlib-zig` and `greet-cli` artifacts show this. Harmless at runtime (all glibc), but it is overlinking and it is what rattler-build's linkage checks see. Rationale (NOTES.md 1.4): keep `-lm` in `DT_NEEDED` so `dlsym(sin)` works. |
-| `Lld.zig-prefer-shared-libcxx` (unconditional) | **if a `libc++.so*`/`libc++*.dylib` is resolvable next to `zig_lib_dir`, `zig c++` links it dynamically instead of the bundled static libc++.** Measured: 4.8 MB self-contained binary → 1.5 MB with `NEEDED libc++.so.1`. Fires for native *and* explicit same-arch targets (`-Dtarget=x86_64-linux-gnu.2.28` on a linux-64 host), so the backend's always-explicit target does not avoid it. Absent libc++: identical to upstream (318 libc++ symbols bundled). |
+| `linux/Lld.zig-no-unconditional-as-needed-glibc-bundled` (linux; **removed** 2026-10-13, see Update 2026-12-03) | **every dynamically linked linux binary gains `NEEDED` libm, libresolv, libpthread, libdl, librt, libutil**. Upstream: libc only (plus ld-linux/libpthread for Zig binaries). Our `zlib-zig` and `greet-cli` artifacts show this. Harmless at runtime (all glibc), but it is overlinking and it is what rattler-build's linkage checks see. Rationale (NOTES.md 1.4): keep `-lm` in `DT_NEEDED` so `dlsym(sin)` works. |
+| `Lld.zig-prefer-shared-libcxx` (unconditional as measured; **darwin-only, opt-in via `ZIG_LIBCXX=shared`** since 2026-10-21) | **if a `libc++.so*`/`libc++*.dylib` is resolvable next to `zig_lib_dir`, `zig c++` links it dynamically instead of the bundled static libc++.** Measured: 4.8 MB self-contained binary → 1.5 MB with `NEEDED libc++.so.1`. Fires for native *and* explicit same-arch targets (`-Dtarget=x86_64-linux-gnu.2.28` on a linux-64 host), so the backend's always-explicit target does not avoid it. Absent libc++: identical to upstream (318 libc++ symbols bundled). |
 | `main.zig-fuse-ld-lld-cc-path` (unconditional) | `zig cc -fuse-ld=lld` switches to LLD silently and forwards unknown linker flags as `-Wl,`. Upstream warns "argument unused" and ignores it. Only matters for C build steps passing linker flags. |
 | `linux/target.zig-glibc-needs-libunwind` (linux) | libunwind forced for all glibc link modes. No measurable size or symbol difference in the probes. |
 | `linux/link.zig-01/02/03` ld-script trio (linux) | conda's glibc 2.17 sysroot ships `libc.so` as a linker script. Inert for us (we link zig's bundled glibc via the `.2.28` triple suffix). `allow_so_scripts` default flip is reversible with `-fno-allow-so-scripts`. |
-| `linux/Sema.zig-shr-exact-safety-downgrade` (linux) | codegen change in safe modes for all LLVM targets. A minimal `@shrExact` violation panicked identically on both toolchains (fold did not reproduce). Cannot affect the backend's `ReleaseFast` default. |
+| `linux/Sema.zig-shr-exact-safety-downgrade` (linux; **dropped** in 0.17.1) | codegen change in safe modes for all LLVM targets. A minimal `@shrExact` violation panicked identically on both toolchains (fold did not reproduce). Cannot affect the backend's `ReleaseFast` default. |
 
 Cross outputs for `aarch64-macos` and `x86_64-windows-gnu` were identical in
 size, dylib references and DLL imports between the two toolchains: the
@@ -405,8 +450,9 @@ Non-patch differences: the conda wrappers default Windows to
   time when `libc++` is found in `$BUILD_PREFIX/lib` on a native build; C++
   consumers should declare `libcxx` as a *host* dependency (run-exports
   cover the runtime) or keep it out of build deps.
-- **DT_NEEDED overlinking** is unavoidable with the conda binary. Not a
-  correctness issue.
+- **DT_NEEDED overlinking** was unavoidable with the conda binary up to
+  0.17.0 build 0. Fixed by the feedstock in October 2026: no extra glibc
+  entries on 0.17.1 build 1.
 - **A "vanilla upstream" build cannot be a flag**: none of the above except
   the ld-script default is runtime-toggleable. It can only mean running the
   official binary. Implemented as the `toolchain-package` backend option,
@@ -418,4 +464,5 @@ Non-patch differences: the conda wrappers default Windows to
   `compare-upstream`) builds the linux-64 examples with the sha-pinned
   official tarball and diffs `NEEDED`/size against the conda artifacts in
   `dist/`, so conda-patch regressions surface on every run. The expected
-  steady-state diff is exactly the as-needed patch's extra glibc entries.
+  steady-state diff was the as-needed patch's extra glibc entries; since
+  0.17.1 build 1 it is no `NEEDED` difference at all.

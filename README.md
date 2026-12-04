@@ -42,19 +42,23 @@ zig build --build-file .../build.zig --prefix "$PREFIX" --search-prefix "$PREFIX
 
 ## Verified so far (2026-08-13, linux-64 build machine)
 
-Re-verified 2026-10-10 on **zig 0.17.0** (conda-forge build 0, the first
-day it reached `main`) after rebasing the fork onto upstream pixi
-`98535e085` (pixi 0.81.0, `rattler_build_core` 0.2.17,
-`rattler_build_recipe` 0.1.18, `rattler_conda_types` 0.56): backend unit
-tests (46), the 16-artifact matrix below plus the `options-zig` drift test,
-the CI layout and binary-format checks, the three native demos and the
-upstream-zig comparison (official 0.17.0 tarball vs conda-forge 0.17.0,
-glibc-only delta) all pass. Artifact names and hashes are unchanged from
-0.16 by design: `zig` is a build dependency, which rattler-build's hash
-does not cover; the binaries themselves report `zig 0.17.0`. Only the qemu
-aarch64 execution step was not reproduced locally. Previous
-re-verifications: 2026-10-01 on upstream `6f71156de` (core 0.2.15,
-recipe 0.1.16, zig 0.16.0 build 19); 2026-09-16 on `f14af9ea8`.
+Re-verified 2026-12-03 on **zig 0.17.1** (conda-forge build 1) after
+rebasing the fork onto upstream pixi `389b8dc71` (pixi 0.86.0,
+`rattler_build_core` 0.2.27, `rattler_build_recipe` 0.1.27,
+`rattler_conda_types` 0.59): backend unit tests (51), the 16-artifact
+matrix below plus the `options-zig` drift test, the CI layout and
+binary-format checks, the three native demos and the upstream-zig
+comparison all pass. The comparison (official 0.17.1 tarball vs
+conda-forge 0.17.1) now shows **no** `NEEDED` difference: the feedstock
+dropped its glibc over-linking patch in October. Artifact names and hashes
+are unchanged from the previous run (zig is a build dependency, which
+rattler-build's hash does not cover). This rebase needed a small API port
+(`VersionWithSource`, `type Recipe`, minijinja 3); the quoting, verbosity
+and macOS-only libc++ follow-ups were verified with a cache-cleared matrix
+(51 unit tests). Only the qemu aarch64
+execution step was not reproduced locally. Previous re-verifications:
+2026-10-10 on `98535e085` (core 0.2.17, recipe 0.1.18, zig 0.17.0 build
+0); 2026-10-01 on `6f71156de`; 2026-09-16 on `f14af9ea8`.
 
 | target | result | artifact |
 |---|---|---|
@@ -200,8 +204,9 @@ used for releases, sources, issues or dependencies. Use
 ## Known gaps / next steps
 
 - **zig 0.17 bump done (2026-10-10)**: conda-forge `main` promoted 0.17.0
-  and all example pins are `zig = "0.17.*"`; the comparison script defaults
-  to the 0.17.0 tarball. The feedstock's patch set is unchanged from 0.16,
+  and all example pins are `zig = "0.17.*"`; lockfiles moved to 0.17.1
+  build 1 on 2026-12-03 and the comparison script defaults to the 0.17.1
+  tarball. The feedstock's patch set is unchanged from 0.16,
   so the documented downstream effects still apply. Details in
   [`docs/conda-forge-zig-compiler.md`](docs/conda-forge-zig-compiler.md),
   "Update 2026-10-10". Next 0.17-specific opportunity: `ZIG_LOCAL_PKG_DIR` /
@@ -209,14 +214,21 @@ used for releases, sources, issues or dependencies. Use
   pre-fetched story.
 
 - **conda-forge zig patches**: the feedstock's `prefer-shared-libcxx` patch
-  makes `zig c++` link a shared libc++ dynamically whenever one sits in the
-  *build* prefix, giving C++ packages an undeclared runtime dependency. The
-  backend warns at build time on native builds; C++ consumers should declare
-  `libcxx` as a host dependency. The `--no-as-needed` patch adds six glibc
-  `NEEDED` entries to every dynamic linux binary (harmless). A true
+  makes `zig c++` link a shared libc++ found next to zig's lib dir instead
+  of the bundled static one, giving C++ packages an undeclared runtime
+  dependency. Since 2026-10-21 the probe runs only on macOS, opt-in via
+  `ZIG_LIBCXX=shared` (set by the activation under `CONDA_BUILD`). The
+  backend warns at build time on native macOS builds when it applies
+  (opt out with `env = { ZIG_LIBCXX = "static" }`). C++ consumers should declare `libcxx` as a
+  host dependency. The glibc over-linking patch is gone since 0.17.1 build 1. A true
   "vanilla" build needs the upstream binary: the `toolchain-package` backend
   option lets a package repackaging the official ziglang.org build satisfy
   the zig requirement. No such package exists on conda-forge yet.
+
+- **Upstream parity (2026-12-03)**: like the pixi 0.86.0 backends,
+  `extra-args` and the source path are quoted for the script's shell
+  (#7654), and `pixi -vv`/`-vvv` add `zig build --summary all`/`--verbose`
+  (#7573).
 
 - **macOS cross with conda dylib deps**: with relocation skipped, binaries
   that link dylibs from conda host dependencies keep absolute prefix paths;

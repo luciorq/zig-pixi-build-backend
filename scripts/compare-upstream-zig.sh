@@ -17,7 +17,7 @@
 set -euo pipefail
 
 dist_dir="${1:-dist}"
-version="${UPSTREAM_ZIG_VERSION:-0.17.0}"
+version="${UPSTREAM_ZIG_VERSION:-0.17.1}"
 cache="${UPSTREAM_ZIG_CACHE:-.cache/upstream-zig}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"

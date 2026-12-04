@@ -1,6 +1,6 @@
 # pixi / pixi-build backends / rattler-build — tracking note
 
-Reviewed 2026-09-16. Companion to `conda-forge-zig-compiler.md`; records
+Reviewed 2026-12-03. Companion to `conda-forge-zig-compiler.md`; records
 the upstream state the pixi-build-zig fork (`../pixi`, branch
 `feat/pixi-build-zig`) is measured against.
 
@@ -8,31 +8,95 @@ the upstream state the pixi-build-zig fork (`../pixi`, branch
 
 | component | fork (`../pixi`) | upstream pixi `main` | latest published |
 |---|---|---|---|
-| pixi | 0.81.0 | 0.81.0 (tag 2026-09-15; `main` unreleased since) | **0.81.0** |
+| pixi | 0.86.0 | 0.86.0 (tag 2026-12-03) | **0.86.0** |
 | `pixi-build-api-version` | 7 | 7 | 7 |
-| `rattler_build_core` | 0.2.17 | 0.2.17 | **0.2.17** (2026-10-07) |
-| `rattler_build_recipe` | 0.1.18 | 0.1.18 | **0.1.18** (2026-10-07) |
-| `rattler_conda_types` | 0.56 | 0.56 | 0.56.2 (2026-10-07) |
-| `rattler` | 0.53 | 0.53 | 0.53 |
-| rattler-build CLI | — | — | **0.76.1** (2026-09-14) |
+| `rattler_build_core` | 0.2.27 | 0.2.27 | **0.2.28** |
+| `rattler_build_recipe` | 0.1.27 | 0.1.27 | **0.1.27** |
+| `rattler_conda_types` | 0.59.0 | 0.59.0 | 0.59.0 |
+| `rattler` | 0.55.10 | 0.55.10 | 0.55 |
+| rattler-build CLI | — | — | **0.81.0** (2026-11-20) |
 
-Fork rebased 2026-10-10 onto upstream `98535e085` (40 commits absorbed, 12
-fork commits replayed, Cargo.lock-only conflict). The rattler-build crate
-bumps 0.2.15→0.2.17 / 0.1.16→0.1.18 (#2836, #2848) are dependency-only
-(rattler 0.52 → 0.53, Rust 1.98.1); `macos/link.rs` still untouched since
-2026-08-05. The `GenerateRecipe` signature is unchanged from the 0.55
-`Subdir` port. Upstream #7206 bumped the published backend versions; the
-framework crate `pixi_build_backend` stays 0.1.7.
+Fork rebased 2026-12-03 onto upstream `389b8dc71` (274 commits absorbed,
+13 fork commits replayed, Cargo.lock-only conflicts on 2 picks). Unlike
+the October rebases this one is **not** dependency-only: the backend
+framework changed under the crate, and three compile errors were ported
+in one new (staged, uncommitted) change, mirroring `pixi_build_rust` /
+`pixi_build_cmake`:
 
-**Signing note**: this rebase ran while the gpg agent's cache had expired,
-so the 12 replayed commits are **unsigned** (`%G?` = N). Re-sign before
-pushing: `git rebase -f upstream/main` with gpg primed (or
+- #7522 "keep package versions as written": `MetadataProvider::version`
+  returns `Option<VersionWithSource>` (zon `version` kept verbatim).
+- #7381 "multi-output recipes": `GenerateRecipe` gained an associated
+  `type Recipe`; single-output backends set `SingleOutputRecipe`.
+- minijinja 3 (via #7652 crate bump): `Template::render` needs
+  `minijinja::value::Serde(self)` for a `Serialize` context.
+- #7622 forbids `miette::Report` in library crates via `clippy.toml`;
+  binaries opt out with a crate-level
+  `#![allow(clippy::disallowed_types, clippy::disallowed_macros)]`.
+
+`cargo test -p pixi-build-zig`: 46 passed after the port; 51 after the
+parity follow-ups below; clippy and fmt clean.
+`macos/link.rs` changed once (#2854, 2026-10-12, keep the code-signing
+identifier when re-signing) but the shrink-only `can_deal_with_rpath`
+guard is still there: the `LC_RPATH` draft stays valid.
+
+**Signing note**: gpg had no pinentry in this session, so the 13 replayed
+commits are **unsigned** (`%G?` = N). Re-sign before pushing:
+`git rebase -f upstream/main` with gpg primed (or
 `git rebase --exec 'git commit --amend --no-edit -S' upstream/main`). If a
 rebase stops on the pinentry, delete `.git/rebase-merge/gpg_sign_opt`
 before `--continue`; `-c commit.gpgsign=false` does not override it.
+Backup ref: `backup/feat-pixi-build-zig-pre-rebase-20261203`.
 
-Previous rebases: 2026-10-01 onto `6f71156de` (core 0.2.15, recipe 0.1.16,
-conda_types 0.55 — `Platform`→`Subdir` port); 2026-09-16 onto `f14af9ea8`.
+Previous rebases: 2026-10-10 onto `98535e085` (core 0.2.17, recipe 0.1.18,
+dependency-only); 2026-10-01 onto `6f71156de` (`Platform`→`Subdir`
+port); 2026-09-16 onto `f14af9ea8`.
+
+## pixi 0.81.0 → 0.86.0 (2026-09-15 → 2026-12-03)
+
+Build-relevant items only.
+
+- **0.82.0**: `backend.channels` replaces deprecated
+  `package.build.channels` (#7076); deterministic source-record ordering
+  in the lockfile (#7011); source build caches invalidated on model and
+  config changes (#7148); immutable git build artifacts reused (#6887).
+- **0.84.0**: lockfile hash fix in rattler, so locks written by older pixi
+  may need one `pixi lock`; multi-output recipes from backends (#7381);
+  `pixi publish --path` no longer needs `publish = true` (#7355) and
+  builds with the workspace `exclude-newer` (#7386).
+- **0.85.0**: lockfile format change again (re-lock with old/new pixi);
+  `verbosity` backend config for ros/python/rust/cmake (#7573) and
+  verbosity forwarded to backends (#7552); "keep package versions as
+  written" (#7522); outputs built with the variants of the siblings they
+  pin (#7466).
+- **0.86.0**: backends quote paths and `extra-args` in generated build
+  scripts (#7654, new `pixi_build_backend::shell_quote` with
+  `quote_literal` / `quote_arg` minijinja filters); `pixi lock
+  --with-constraint` (#7464).
+- Unchanged: backend protocol v7, `PIXI_BUILD_BACKEND_OVERRIDE`,
+  `--target-platform`, run-exports, `pixi_build_backend` lib 0.1.7.
+- In-tree backend versions on `main`: cmake 0.4.9, rust 0.5.9, python
+  0.8.9, rattler-build 0.4.9, mojo 0.2.10, ros 0.8.0, r 0.2.2.
+
+Parity follow-ups, done the same day (staged with the port):
+- #7654 quoting: `build_script.j2` uses `pixi_build_backend::shell_quote`
+  (`--build-file` path via `quote_literal`, every `zig build` arg via
+  `quote_arg`); `render()` now returns `Result` (a line break in a cmd.exe
+  arg is an error). Generated `-D` flags are now quoted too, which does
+  not change artifact hashes (16/16 identical after a cache-cleared run).
+- #7573 verbosity: not a config key upstream but derived from the log
+  level via `pixi_build_backend::cli::build_tool_verbosity_flag()`. Zig
+  mapping: `pixi -vv` → `--summary all`, `pixi -vvv` → `--summary all
+  --verbose`; verified end to end with `pixi publish -vv/-vvv`.
+- Shared libc++ warning: only on native macOS builds and only when
+  `ZIG_LIBCXX=shared` at run time; probes `libc++.1.dylib`/`libc++.dylib`
+  (the feedstock's own names). The macOS execution itself is unverified
+  locally; CI's macOS job runs the C examples, not a libc++ probe.
+
+**Testing gotcha**: pixi caches source builds in
+`examples/*/.pixi/artifacts-v0` and the key does **not** include the
+overridden backend binary, so after a backend change `pixi publish`
+returns the old artifact ("artifact cache hit", visible at `-vv`). Clear
+those directories before re-running the matrix.
 
 ## pixi 0.79.0 → 0.81.0 (2026-09-03 → 2026-09-15)
 
@@ -139,13 +203,17 @@ relocation is disabled (per-file guard instead of global early return).
 
 | draft | duplicate upstream? | still reproduces on latest? |
 |---|---|---|
-| pixi run-exports path off-by-one | none found (searched 2026-09-16) | not re-tested on 0.81.0 |
-| rattler-build relinker `LC_RPATH` add | none | yes, code unchanged |
-| zig Mach-O `-rpath` dropped | not searched (Codeberg) | not re-tested |
+| pixi run-exports path off-by-one | none found (searched 2026-12-03) | not re-tested on 0.86.0 |
+| rattler-build relinker `LC_RPATH` add | none (searched 2026-12-03; #2717 is the closed `@executable_path` one) | yes, guard unchanged |
+| zig Mach-O `-rpath` dropped | none on Codeberg (`q=LC_RPATH`, 2026-12-03) | not re-tested |
 
 ## Action items
 
-1. ~~Rebase the fork onto upstream `main`~~ — done 2026-09-16 (see above).
-2. Re-test the run-exports off-by-one on pixi 0.81.0 before filing.
-3. If bumping straight to recipe 0.1.15, patch the three signature
-   changes above.
+1. ~~Rebase the fork onto upstream `main`~~ — done 2026-12-03 (see above).
+2. Re-test the run-exports off-by-one on pixi 0.86.0 before filing.
+3. ~~If bumping straight to recipe 0.1.15, patch the three signature
+   changes above~~ — upstream itself is on recipe 0.1.27 now.
+4. ~~Port #7654 shell quoting~~ — done 2026-12-03 (`install_prefix`
+   stays double-quoted, it holds `$PREFIX`/`%LIBRARY_PREFIX%`).
+5. ~~`verbosity` (#7573)~~ — done 2026-12-03, log-level derived.
+6. ~~Restrict the shared-libc++ warning to macOS~~ — done 2026-12-03.

@@ -58,7 +58,7 @@ git status --short                      # must be clean
 find crates/pixi_build_zig -name '*.pending-snap' -delete
 git fetch upstream main
 git branch -f backup/feat-pixi-build-zig-pre-rebase-$(date +%Y%m%d) HEAD
-git log --format='%h %s' upstream/main..HEAD      # the fork commits (currently 8)
+git log --format='%h %s' upstream/main..HEAD      # the fork commits (currently 13, +1 once the 2026-12-03 port is committed)
 git merge-tree --write-tree --name-only HEAD upstream/main | head   # preview conflicts
 GIT_EDITOR=true git rebase upstream/main
 ```
@@ -74,7 +74,14 @@ GIT_EDITOR=true git rebase --continue
 ```
 
 Repeat until `Successfully rebased`. A compile error after the rebase (not a
-conflict) usually means a rattler type rename: 2026-10-01 `Platform` became
+conflict) usually means a framework API change; 2026-12-03 examples:
+`MetadataProvider::version` → `VersionWithSource` (#7522), `GenerateRecipe`
+needs `type Recipe = SingleOutputRecipe` (#7381), minijinja 3 renders
+`minijinja::value::Serde(self)`, and the crate-level
+`#![allow(clippy::disallowed_types, clippy::disallowed_macros)]` (#7622).
+Also diff `crates/pixi_build_{rust,cmake}/src/build_script.*` across the
+rebase for template conventions to mirror (e.g. #7654 shell quoting). Older:
+a rattler type rename: 2026-10-01 `Platform` became
 `Subdir` (`Subdir::current()` is `Option`, upstream uses
 `.unwrap_or(Subdir::NoArch)`); mirror `crates/pixi_build_rust` on
 upstream. Any conflict outside `Cargo.lock` means
@@ -127,10 +134,14 @@ harness kills background tasks under memory pressure, and pixi installs are
 memory-hungry. Foreground commands may take up to 10 minutes each.
 
 ```sh
-cd ../pixi && cargo build -p pixi-build-zig && cargo test -p pixi-build-zig   # 40 tests
+cd ../pixi && cargo build -p pixi-build-zig && cargo test -p pixi-build-zig   # 51 tests
 cd "$PIXI_PROJECT_ROOT"
 SCRATCH=<session scratchpad directory>   # never /tmp
 mv dist "$SCRATCH/dist-prev-$(date +%Y%m%d)" 2>/dev/null; mkdir -p dist   # keep old hashes to compare
+# pixi's source-build cache does NOT key on the overridden backend binary:
+# without this, a backend change is silently not exercised ("artifact cache
+# hit" at -vv). Gitignored build cache, safe to drop.
+rm -rf examples/*/.pixi/artifacts-v0
 pixi run cross-hello-all        # 5 platforms
 pixi run cross-zlib-all         # 5 platforms
 pixi run build-zon-dep && pixi run cross-zon-dep-win64
