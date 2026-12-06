@@ -136,7 +136,7 @@ memory-hungry. Foreground commands may take up to 10 minutes each.
 ```sh
 cd ../pixi && cargo build -p pixi-build-zig && cargo test -p pixi-build-zig   # 51 tests
 cd "$PIXI_PROJECT_ROOT"
-SCRATCH=<session scratchpad directory>   # never /tmp
+SCRATCH=/data/gamma/luciorq/workspaces/temp/zig-pixi-build-backend-scratch   # on gamma: heavy work off the root disk
 mv dist "$SCRATCH/dist-prev-$(date +%Y%m%d)" 2>/dev/null; mkdir -p dist   # keep old hashes to compare
 # pixi's source-build cache does NOT key on the overridden backend binary:
 # without this, a backend change is silently not exercised ("artifact cache
@@ -189,6 +189,19 @@ UPSTREAM_ZIG_VERSION=<new version> pixi run -q bash scripts/compare-upstream-zig
 
 Fix examples so they compile on BOTH the conda-forge version and the new
 one (conda-forge lags upstream by weeks).
+
+`UPSTREAM_ZIG_VERSION=master` takes the latest nightly (cached under its
+resolved version). To run the BACKEND against a pre-release, copy the
+tracked files to `$SCRATCH` (never the root disk: a copy with its pixi
+envs is ~20 GB), symlink `$SCRATCH/w/pixi -> ~/projects/pixi`, and in the
+copy set every example's `zig = ">=0.N.0.dev0,<0.(N+1)"` and
+`channels = ["conda-forge/label/zig_dev", "conda-forge"]` (the feedstock's
+`dev` branch publishes nightlies there), delete the example lockfiles, then
+run the matrix tasks, `verify-artifacts.sh <copy>/dist` and `demo-options`.
+pixi envs are not relocatable: if a copy is moved, delete its `.pixi/envs`.
+The examples cover `.path` zon deps only; to exercise a URL dep, build a
+throwaway package with `zig fetch --save=<n> file://<tarball>` and check
+that its source tree stays free of `zig-pkg/` after `pixi publish`.
 
 **Bumping the zig pin** (when conda-forge `main` carries the new version):
 change `zig = "0.N.*"` in all six example manifests (hello, zlib, zon-dep,

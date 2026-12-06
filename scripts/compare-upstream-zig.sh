@@ -6,14 +6,14 @@
 # this surfaces any behavioural drift on every run.
 #
 # Usage: compare-upstream-zig.sh [dist-dir]
-# Env:   UPSTREAM_ZIG_VERSION (default 0.16.0), UPSTREAM_ZIG_CACHE
+# Env:   UPSTREAM_ZIG_VERSION (default 0.17.1; `master` = latest nightly,
+#        cached under its resolved version), UPSTREAM_ZIG_CACHE
 #        (default .cache/upstream-zig), CONDA_PREFIX (search prefix for
 #        host libraries such as zlib; set automatically under `pixi run`).
 #
 # Exit status is non-zero only when an upstream build fails or an artifact
-# is missing. NEEDED/size differences are reported, not failed: the
-# conda-forge as-needed patch makes extra glibc entries the expected
-# steady state.
+# is missing. NEEDED/size differences are reported, not failed (since
+# conda-forge zig 0.17.1 build 1 the expected NEEDED delta is none).
 set -euo pipefail
 
 dist_dir="${1:-dist}"
@@ -24,10 +24,18 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 # --- fetch the official toolchain (ziglang.org only; GitHub is not upstream)
-zig_dir="$cache/$version"
+# `master` moves every night: resolve it to its version so each nightly gets
+# its own cache directory instead of reusing a stale one.
+if [ "$version" = master ]; then
+    curl -sSL https://ziglang.org/download/index.json > "$tmp/index.json"
+    cache_key="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["master"]["version"])' "$tmp/index.json")"
+else
+    cache_key="$version"
+fi
+zig_dir="$cache/$cache_key"
 if [ ! -x "$zig_dir/zig" ]; then
     mkdir -p "$zig_dir"
-    curl -sSL https://ziglang.org/download/index.json > "$tmp/index.json"
+    [ -s "$tmp/index.json" ] || curl -sSL https://ziglang.org/download/index.json > "$tmp/index.json"
     read -r url sha < <(python3 - "$tmp/index.json" "$version" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))[sys.argv[2]]["x86_64-linux"]

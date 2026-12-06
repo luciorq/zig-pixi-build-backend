@@ -245,7 +245,8 @@ Delta against 2026-09-16.
   cache directories are still selected through `ZIG_GLOBAL_CACHE_DIR` /
   `ZIG_LOCAL_CACHE_DIR` — observed: `zig build` forwards them to
   `build-exe` as `--global-cache-dir`/`--cache-dir`, so the backend's
-  unconditional exports keep working. New `--pkg-path` / `ZIG_LOCAL_PKG_DIR`
+  unconditional exports keep working. New `--pkg-dir` (written `--pkg-path`
+  here until 2026-12-06; the source says `--pkg-dir`) / `ZIG_LOCAL_PKG_DIR`
   for overriding package locations (candidate for an offline zon story).
 - **Prefix handling (correction, re-tested 2026-10-03)**: both 0.16 and
   0.17 create a missing `--prefix`; what fails on both (`unable to open
@@ -364,6 +365,50 @@ Delta against 2026-09-16.
   above). No backend code change was required: the
   shared global cache (2026-10-03) absorbs the first-use maker compile, and
   the `zig build` contract is unchanged.
+
+## Update 2026-12-06 — zig master (0.18-dev) readiness; `zig-pkg/` fix
+
+Checked against `0.18.0-dev.1452+1261d08ff` (ziglang.org nightly of
+2026-12-04; the same build is on conda-forge label `zig_dev` as
+`zig-0.18.0-*_1452_1261d08ff_14520`). zig master's package-management
+merge (#37435 "package conflict resolution", 2026-12-04) and the commits
+after it (188 by 2026-12-06) are newer than this nightly.
+
+- **Official tarball** (`UPSTREAM_ZIG_VERSION=master pixi run -q bash
+  scripts/compare-upstream-zig.sh`): all five linux-64 examples build
+  unchanged. LLVM/LLD 23.1.4 (0.17: 22.1.8); binaries ~6% larger (hello
+  3.93 → 4.19 MB); `NEEDED` sets identical to the conda 0.17.1 builds.
+- **Through the backend with conda zig 0.18-dev** (testbed copy with
+  `zig = ">=0.18.0.dev0,<0.19"` and `channels = ["conda-forge/label/zig_dev",
+  "conda-forge"]`): the full 16-artifact matrix builds; verify-artifacts
+  and the CI greps pass; package names and hashes equal the 0.17 ones (zig
+  is a build dependency); the four linux-64 binaries run (`hello-zig`
+  reports `zig 0.18.0`); the `options-zig` drift test passes (25 checks).
+  No example source change and no backend change was needed for 0.18
+  itself.
+- **API churn reported by the r-zig sessions** (Dir walker,
+  `Target.isBSD` deprecated, `Dependency.builder` → `Dependency.package`
+  at codeberg 632311d): none of the testbed examples uses them.
+- **`zig-pkg/` in the source tree — a 0.17 bug, fixed in the backend.**
+  Since 0.17 `zig build` unpacks fetched (URL) dependencies into
+  `<build root>/zig-pkg/<name>-<hash>/`, and the build root is the
+  package's source tree, which the backend builds in place. Reproduced
+  with a `file://` URL dependency through `pixi publish` on the pushed
+  backend: the build wrote `zig-pkg/greeter-…/build.zig.zon` into the
+  checkout, and the next `pixi publish` with no user change rebuilt
+  (the backend's `**/build.zig.zon` input glob matched the new file). The
+  backend now exports `ZIG_LOCAL_PKG_DIR="$SRC_DIR/.zig-pkg"` (suppressed
+  when the user sets it in `env`) and adds `!**/zig-pkg/**` to the input
+  globs. Re-tested: the source tree stays clean, the second publish is an
+  artifact cache hit, and a hand-made `zig-pkg/` does not invalidate it.
+  Fetched tarballs stay in the global cache (`p/<name>-<hash>.tar.gz`),
+  so the per-build directory re-extracts without network. The path-dep
+  example `zon-dep-zig` never fetches, which is why the matrix missed it.
+- **Offline idea, not built**: both 0.17.1 and 0.18-dev accept
+  `zig build --system <dir>`, a read-only package directory that disables
+  fetching. Conda packages that ship zig packages into a prefix directory
+  plus a backend option passing `--system` would give URL dependencies a
+  hermetic path.
 
 ## Update 2026-12-03 — 0.17.1 build 1; as-needed and libc++ probe reworked
 

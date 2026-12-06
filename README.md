@@ -209,9 +209,16 @@ used for releases, sources, issues or dependencies. Use
   tarball. The feedstock's patch set is unchanged from 0.16,
   so the documented downstream effects still apply. Details in
   [`docs/conda-forge-zig-compiler.md`](docs/conda-forge-zig-compiler.md),
-  "Update 2026-10-10". Next 0.17-specific opportunity: `ZIG_LOCAL_PKG_DIR` /
-  `--pkg-path` (new in 0.17) could give URL zon dependencies an offline,
-  pre-fetched story.
+  "Update 2026-10-10". Since 2026-12-06 the backend redirects zig's
+  `zig-pkg/` (fetched URL dependencies) out of the source tree with
+  `ZIG_LOCAL_PKG_DIR`. Offline idea: `zig build --system <dir>`.
+
+- **zig 0.18 readiness (2026-12-06)**: the full matrix, verify, the
+  linux-64 runs and the `options-zig` drift test pass with conda-forge's
+  `zig_dev` build of `0.18.0-dev.1452`, with no example or backend change;
+  details in `docs/conda-forge-zig-compiler.md`, "Update 2026-12-06".
+  Re-check with `UPSTREAM_ZIG_VERSION=master` when the 0.18 wave starts:
+  zig master's package-management merge is newer than that nightly.
 
 - **conda-forge zig patches**: the feedstock's `prefer-shared-libcxx` patch
   makes `zig c++` link a shared libc++ found next to zig's lib dir instead
