@@ -10,11 +10,15 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      build-runner:
+        description: Runner for the build job (for old-vs-new runner gates, see scripts/diff-conda-artifacts.py)
+        default: ubuntu-26.04
 
 jobs:
   build:
     name: build matrix (linux-64)
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.build-runner || 'ubuntu-26.04' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
@@ -51,8 +55,9 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: "0"
         run: cargo build -p pixi-build-zig
 
-      - uses: prefix-dev/setup-pixi@v0.10.1
+      - uses: prefix-dev/setup-pixi@v0.11.3
         with:
+          pixi-version: v0.87.0
           run-install: false
 
       - name: Build hello-zig for all five platforms
@@ -129,17 +134,18 @@ jobs:
   compare-upstream-zig:
     name: compare against upstream zig (linux-64)
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
         with:
           path: testbed
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: conda-packages
           path: testbed/dist
-      - uses: prefix-dev/setup-pixi@v0.10.1
+      - uses: prefix-dev/setup-pixi@v0.11.3
         with:
+          pixi-version: v0.87.0
           manifest-path: testbed/pixi.toml
           run-install: true
       # conda-forge patches its zig (docs/conda-forge-zig-compiler.md,
@@ -166,7 +172,7 @@ jobs:
   run-macos:
     name: execute on macOS arm64
     needs: build
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -195,7 +201,7 @@ jobs:
   run-windows:
     name: execute on Windows x64
     needs: build
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -209,8 +215,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install zstandard
-      - uses: prefix-dev/setup-pixi@v0.10.1
+      - uses: prefix-dev/setup-pixi@v0.11.3
         with:
+          pixi-version: v0.87.0
           run-install: false
 
       - name: Run cross-built hello-zig

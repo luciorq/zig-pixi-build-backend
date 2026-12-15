@@ -183,6 +183,14 @@ linux-aarch64, on a real macOS arm64 runner (which also validates zig's
 ad-hoc code signature — macOS kills invalidly signed binaries), and on a
 Windows runner with `zlib.dll` provided via `pixi exec`.
 
+Runners and pixi are pinned (ubuntu-26.04, macos-26, windows-2025;
+`setup-pixi` with pixi 0.87.0). A runner change must rebuild
+content-identical packages: dispatch the workflow with `build-runner=<old>`
+and `<new>` back to back and compare the two `conda-packages` artifacts with
+`scripts/diff-conda-artifacts.py`, which ignores only the build timestamps.
+Builds made by different pixi versions differ by design: binaries embed
+pixi's work-directory key, which hashes the pixi version and the solve.
+
 A fourth job rebuilds the linux-64 examples with the **official, unpatched
 zig** from ziglang.org (`pixi run compare-upstream`,
 `scripts/compare-upstream-zig.sh`) and diffs `NEEDED` entries and sizes

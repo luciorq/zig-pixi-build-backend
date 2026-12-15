@@ -285,8 +285,33 @@ gh run view <run-id> --repo luciorq/zig-pixi-build-backend --json status,conclus
   --jq '"\(.status) \(.conclusion)", (.jobs[] | "\(.conclusion // .status)\t\(.name)")'
 ```
 
-Expect three green jobs: `build matrix (linux-64)`, `execute on macOS
-arm64`, `execute on Windows x64`. A lockfile change makes the first run
+Expect four green jobs: `build matrix (linux-64)`, `compare against
+upstream zig (linux-64)`, `execute on macOS arm64`, `execute on Windows x64`.
+Runners are pinned (ubuntu-26.04, macos-26, windows-2025) and so is pixi
+(`setup-pixi` `pixi-version`); bump them together with the build machines.
+
+**Runner change gate**: the new runner must build the same packages as the
+old one. Raw `.conda` bytes never match across builds (build time in
+`info/index.json`, tar mtimes, zip dates); `scripts/diff-conda-artifacts.py`
+ignores exactly those and compares everything else. Binaries also embed the
+path of pixi's work directory `.pixi/bld/<pkg>/<key>/`, whose key hashes the
+pixi version and the solved build/host packages (the Mach-O UUID, code
+signature and PE GUID follow it), so both builds need the same pinned pixi
+and must run back to back (same conda-forge solve). Dispatch the old and the
+new runner from the same commit, then compare:
+
+```sh
+gh workflow run matrix.yml --repo luciorq/zig-pixi-build-backend --ref <branch> -f build-runner=<old label>
+gh workflow run matrix.yml --repo luciorq/zig-pixi-build-backend --ref <branch> -f build-runner=<new label>
+D=/data/gamma/luciorq/workspaces/temp/zig-pixi-build-backend-scratch
+gh run download <old-run> --repo luciorq/zig-pixi-build-backend -n conda-packages -D $D/ci-old
+gh run download <new-run> --repo luciorq/zig-pixi-build-backend -n conda-packages -D $D/ci-new
+pixi exec --spec python=3.12 --spec zstandard -- python -I scripts/diff-conda-artifacts.py $D/ci-old $D/ci-new
+```
+
+It must end with `identical apart from build time`. A pixi bump changes the
+key and so every binary by design; a local build never matches CI
+(different path). A lockfile change makes the first run
 ~2 min slower (cold rust-cache). If a run fails with **empty logs**, the
 runner ran out of disk: read the check-run annotations
 (`gh api repos/luciorq/zig-pixi-build-backend/check-runs/<job-id>/annotations`).
