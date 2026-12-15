@@ -190,6 +190,12 @@ and `<new>` back to back and compare the two `conda-packages` artifacts with
 `scripts/diff-conda-artifacts.py`, which ignores only the build timestamps.
 Builds made by different pixi versions differ by design: binaries embed
 pixi's work-directory key, which hashes the pixi version and the solve.
+The first gate (2026-12-15, ubuntu-24.04 vs 26.04) gave 10/17 identical
+packages: all linux and pure-zig Windows ones. The other seven are never
+reproducible between two runs: macOS binaries record object-file mtimes in
+their debug map, and Windows binaries built from C record clang's
+`-source-date-epoch` (rattler-build's build timestamp) and random temporary
+file names in their PDB.
 
 A fourth job rebuilds the linux-64 examples with the **official, unpatched
 zig** from ziglang.org (`pixi run compare-upstream`,

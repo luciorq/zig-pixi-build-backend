@@ -309,9 +309,16 @@ gh run download <new-run> --repo luciorq/zig-pixi-build-backend -n conda-package
 pixi exec --spec python=3.12 --spec zstandard -- python -I scripts/diff-conda-artifacts.py $D/ci-old $D/ci-new
 ```
 
-It must end with `identical apart from build time`. A pixi bump changes the
-key and so every binary by design; a local build never matches CI
-(different path). A lockfile change makes the first run
+Linux packages and pure-zig Windows packages must come out `same`. Two
+groups differ on every run, runner or not (the script's docstring has the
+details): all macOS binaries (debug-map object mtimes, then UUID and code
+signature) and Windows binaries built from C sources (the PDB records
+`-source-date-epoch <build time>` and random temp object names). A DIFF
+outside those groups fails the gate. First gate 2026-12-15: runs
+49604568734 (ubuntu-24.04) vs 49604582292 (ubuntu-26.04), 10/17 `same`,
+the other 7 exactly those groups. A pixi bump changes the work-dir key and
+so every binary by design; a local build never matches CI (different
+path). A lockfile change makes the first run
 ~2 min slower (cold rust-cache). If a run fails with **empty logs**, the
 runner ran out of disk: read the check-run annotations
 (`gh api repos/luciorq/zig-pixi-build-backend/check-runs/<job-id>/annotations`).

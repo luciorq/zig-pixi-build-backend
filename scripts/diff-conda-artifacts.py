@@ -17,6 +17,18 @@ xxh3 hash of the solved build/host packages, the backend identifier and
 pixi's own config, so it changes with the pixi version or a new conda-forge
 build. Compare only builds made with the same pixi version, back to back.
 
+Known per-run differences that no runner change explains (gate 2026-12-15,
+ubuntu-24.04 vs ubuntu-26.04, pixi 0.87.0, 10/17 identical):
+- every macOS binary: the Mach-O debug map (N_OSO stabs) stores each object
+  file's mtime, i.e. the build's wall clock; LC_UUID and the ad-hoc code
+  signature hashes follow from it.
+- Windows binaries compiled from C sources (zlib-zig, greet-cli): the .pdb
+  records the clang -cc1 command, which carries `-source-date-epoch <build
+  time>` (rattler-build sets SOURCE_DATE_EPOCH to the build timestamp) and
+  zig's random `.zig-local-cache/tmp/<hex>-*.obj` names; the PDB GUID and the
+  /Brepro PE timestamp follow from it. Pure-zig Windows binaries match.
+A runner change passes the gate when every DIFF is one of these.
+
 Requires the zstandard module (pixi exec --spec python --spec zstandard).
 """
 
