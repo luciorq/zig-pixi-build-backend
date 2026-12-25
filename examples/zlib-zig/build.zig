@@ -16,16 +16,11 @@ pub fn build(b: *std.Build) void {
     mod.addCSourceFile(.{ .file = b.path("src/compress.c"), .flags = &.{} });
     // conda-forge names the import library "zlib" on Windows, "z" elsewhere.
     const libname = if (target.result.os.tag == .windows) "zlib" else "z";
-    mod.linkSystemLibrary(libname, .{
-        .use_pkg_config = .no,
-        // zig 0.16's Mach-O linker drops -rpath (no LC_RPATH is emitted;
-        // verified with a minimal `zig cc -target aarch64-macos` link), and
-        // cross builds skip rattler-build's relocation, so a dynamic libz
-        // could not be resolved at runtime on macOS. The conda host env
-        // ships libz.a — link it statically there. ELF targets stay
-        // dynamic and keep the $ORIGIN rpath below.
-        .preferred_link_mode = if (target.result.os.tag == .macos) .static else .dynamic,
-    });
+    // Dynamic everywhere: on macOS the binary loads @rpath/libz.1.dylib
+    // (conda's install name) through the @loader_path rpath below. (Until
+    // 2026-12-24 macOS linked libz.a statically, on the mistaken belief
+    // that zig's Mach-O linker drops -rpath; it does not.)
+    mod.linkSystemLibrary(libname, .{ .use_pkg_config = .no, .preferred_link_mode = .dynamic });
 
     // Make the installed binary find its conda dylibs relative to itself
     // (bin/ -> lib/), so it works even when rattler-build's relocation step

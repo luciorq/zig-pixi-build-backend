@@ -14,10 +14,10 @@ pub fn build(b: *std.Build) void {
     // built by the same backend) via --search-prefix.
     mod.linkSystemLibrary("greet", .{ .use_pkg_config = .no });
 
-    // Find the conda-provided library relative to the installed binary;
-    // see the zlib-zig example for why macOS needs no rpath here (zig's
-    // Mach-O linker currently drops -rpath; dylib consumers on macOS are
-    // covered by rattler-build relocation on native mac builds only).
+    // Find the conda-provided library relative to the installed binary
+    // (bin/ -> lib/). zig emits these as DT_RUNPATH / LC_RPATH, so the
+    // binary also works when rattler-build's relocation is skipped (macOS
+    // cross builds from a non-mac machine).
     switch (target.result.os.tag) {
         .linux => mod.addRPathSpecial("$ORIGIN/../lib"),
         .macos => mod.addRPathSpecial("@loader_path/../lib"),

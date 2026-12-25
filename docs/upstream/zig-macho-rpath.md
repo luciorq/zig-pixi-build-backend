@@ -1,7 +1,16 @@
 # Draft issue for ziglang/zig — Mach-O linker silently drops `-rpath` (no `LC_RPATH` emitted)
 
-Status: DRAFT, not yet filed. Evidence gathered 2026-08-13/14 on linux-64
-with conda-forge zig 0.16.0.
+Status: **WITHDRAWN 2026-12-24, do not file.** The repro below does not
+reproduce. Re-tested on linux-64 with conda-forge zig 0.16.0 and 0.17.1:
+`zig cc -target aarch64-macos -Wl,-rpath,@loader_path/../lib`, `zig
+build-exe -rpath @loader_path/../lib` (Debug and ReleaseFast), an
+executable linking an `@rpath/libfoo.dylib`, and a `build.zig` calling
+`addRPathSpecial` all emit one `LC_RPATH` (checked with `llvm-objdump
+--macho --private-headers`). Only a bare `zig cc ... -rpath X` (without
+`-Wl,`) is ignored, with clang's "linker input unused" warning, which is
+the clang driver's behaviour, not a linker bug. The original evidence
+(2026-08-13/14, zig 0.16.0) was most likely gathered on binaries whose
+rpath never reached the linker. The rest of this file is kept as history.
 
 **File this on Codeberg, not GitHub**: https://codeberg.org/ziglang/zig/issues
 (`github.com/ziglang/zig` is frozen since the 2025-11-26 migration; see

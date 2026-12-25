@@ -30,3 +30,9 @@ zig = "0.17.*"
 
 [package.host-dependencies]
 zlib = "*"
+
+# Stripped (llvm-strip --strip-debug; .pdb files deleted on Windows) so CI
+# executes stripped ELF, Mach-O and PE binaries on real hardware; hello-zig
+# stays unstripped as the control.
+[package.build.config]
+strip = true

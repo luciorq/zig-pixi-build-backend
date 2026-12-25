@@ -23,10 +23,12 @@ ubuntu-24.04 vs ubuntu-26.04, pixi 0.87.0, 10/17 identical):
   file's mtime, i.e. the build's wall clock; LC_UUID and the ad-hoc code
   signature hashes follow from it.
 - Windows binaries compiled from C sources (zlib-zig, greet-cli): the .pdb
-  records the clang -cc1 command, which carries `-source-date-epoch <build
-  time>` (rattler-build sets SOURCE_DATE_EPOCH to the build timestamp) and
-  zig's random `.zig-local-cache/tmp/<hex>-*.obj` names; the PDB GUID and the
-  /Brepro PE timestamp follow from it. Pure-zig Windows binaries match.
+  records the clang -cc1 command, which carries zig's random
+  `.zig-local-cache/tmp/<hex>-*.obj` names; the PDB GUID and the /Brepro PE
+  timestamp follow from it. (At the time of the gate it also carried
+  `-source-date-epoch <build time>`; the backend pins SOURCE_DATE_EPOCH
+  since 2026-12-24. With `strip = true` the .pdb is deleted, but the
+  binary's PDB GUID still differs.) Pure-zig Windows binaries match.
 A runner change passes the gate when every DIFF is one of these.
 
 Requires the zstandard module (pixi exec --spec python --spec zstandard).

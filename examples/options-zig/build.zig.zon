@@ -6,11 +6,20 @@
     .version = "9.9.9",
     .fingerprint = 0x61b0084c918b286c,
     .minimum_zig_version = "0.14.0",
-    .dependencies = .{},
+    .dependencies = .{
+        // The URL does not resolve: the build succeeds only because the
+        // manifest sets system-package-dir = "zig-vendor", where zig finds
+        // zig-vendor/<hash>/ (zig's system package mode, no fetching).
+        .offline_dep = .{
+            .url = "https://example.invalid/offline_dep-1.0.0.tar.gz",
+            .hash = "offline_dep-1.0.0-wJIwlB0CAAC9QlwjXMSA_woMNIuYHarjQcLLfQm3GKdu",
+        },
+    },
     .paths = .{
         "build.zig",
         "build.zig.zon",
         "src",
         "assets",
+        "zig-vendor",
     },
 }

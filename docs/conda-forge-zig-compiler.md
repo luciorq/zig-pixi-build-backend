@@ -13,6 +13,13 @@ conda-forge `main` still 0.16.0 build 19; examples verified 0.17-ready; see
 Re-checked 2026-10-10: **conda-forge `main` promoted to 0.17.0** (build 0
 published 2026-10-10, build 1 in the recipe); project pins bumped to
 `0.17.*`; see "Update 2026-10-10".
+Re-checked 2026-12-03: 0.17.1 build 1 on `main`; as-needed and libc++
+probe reworked; see "Update 2026-12-03".
+Re-checked 2026-12-06: zig master (0.18-dev) readiness and the `zig-pkg/`
+fix; see "Update 2026-12-06".
+Re-checked 2026-12-24: `main` unchanged (0.17.1 build 1), `zig_dev` label
+at 0.18.0-dev.1926; backend behaviour changes measured against this zig;
+see "Update 2026-12-24".
 
 > **Zig upstream is on Codeberg, not GitHub.** Every `github.com/ziglang/*`
 > repository is a frozen leftover of the 2025-11-26 migration. Use
@@ -366,50 +373,6 @@ Delta against 2026-09-16.
   shared global cache (2026-10-03) absorbs the first-use maker compile, and
   the `zig build` contract is unchanged.
 
-## Update 2026-12-06 — zig master (0.18-dev) readiness; `zig-pkg/` fix
-
-Checked against `0.18.0-dev.1452+1261d08ff` (ziglang.org nightly of
-2026-12-04; the same build is on conda-forge label `zig_dev` as
-`zig-0.18.0-*_1452_1261d08ff_14520`). zig master's package-management
-merge (#37435 "package conflict resolution", 2026-12-04) and the commits
-after it (188 by 2026-12-06) are newer than this nightly.
-
-- **Official tarball** (`UPSTREAM_ZIG_VERSION=master pixi run -q bash
-  scripts/compare-upstream-zig.sh`): all five linux-64 examples build
-  unchanged. LLVM/LLD 23.1.4 (0.17: 22.1.8); binaries ~6% larger (hello
-  3.93 → 4.19 MB); `NEEDED` sets identical to the conda 0.17.1 builds.
-- **Through the backend with conda zig 0.18-dev** (testbed copy with
-  `zig = ">=0.18.0.dev0,<0.19"` and `channels = ["conda-forge/label/zig_dev",
-  "conda-forge"]`): the full 16-artifact matrix builds; verify-artifacts
-  and the CI greps pass; package names and hashes equal the 0.17 ones (zig
-  is a build dependency); the four linux-64 binaries run (`hello-zig`
-  reports `zig 0.18.0`); the `options-zig` drift test passes (25 checks).
-  No example source change and no backend change was needed for 0.18
-  itself.
-- **API churn reported by the r-zig sessions** (Dir walker,
-  `Target.isBSD` deprecated, `Dependency.builder` → `Dependency.package`
-  at codeberg 632311d): none of the testbed examples uses them.
-- **`zig-pkg/` in the source tree — a 0.17 bug, fixed in the backend.**
-  Since 0.17 `zig build` unpacks fetched (URL) dependencies into
-  `<build root>/zig-pkg/<name>-<hash>/`, and the build root is the
-  package's source tree, which the backend builds in place. Reproduced
-  with a `file://` URL dependency through `pixi publish` on the pushed
-  backend: the build wrote `zig-pkg/greeter-…/build.zig.zon` into the
-  checkout, and the next `pixi publish` with no user change rebuilt
-  (the backend's `**/build.zig.zon` input glob matched the new file). The
-  backend now exports `ZIG_LOCAL_PKG_DIR="$SRC_DIR/.zig-pkg"` (suppressed
-  when the user sets it in `env`) and adds `!**/zig-pkg/**` to the input
-  globs. Re-tested: the source tree stays clean, the second publish is an
-  artifact cache hit, and a hand-made `zig-pkg/` does not invalidate it.
-  Fetched tarballs stay in the global cache (`p/<name>-<hash>.tar.gz`),
-  so the per-build directory re-extracts without network. The path-dep
-  example `zon-dep-zig` never fetches, which is why the matrix missed it.
-- **Offline idea, not built**: both 0.17.1 and 0.18-dev accept
-  `zig build --system <dir>`, a read-only package directory that disables
-  fetching. Conda packages that ship zig packages into a prefix directory
-  plus a backend option passing `--system` would give URL dependencies a
-  hermetic path.
-
 ## Update 2026-12-03 — 0.17.1 build 1; as-needed and libc++ probe reworked
 
 - **conda-forge `main`**: zig 0.17.1 (upstream release 2026-11-02),
@@ -455,6 +418,97 @@ after it (188 by 2026-12-06) are newer than this nightly.
   1; `UPSTREAM_ZIG_VERSION` default `0.17.1`. Artifact filenames and
   hashes unchanged (16/16), as expected for a build-dep change.
 
+## Update 2026-12-06 — zig master (0.18-dev) readiness; `zig-pkg/` fix
+
+Checked against `0.18.0-dev.1452+1261d08ff` (ziglang.org nightly of
+2026-12-04; the same build is on conda-forge label `zig_dev` as
+`zig-0.18.0-*_1452_1261d08ff_14520`). zig master's package-management
+merge (#37435 "package conflict resolution", 2026-12-04) and the commits
+after it (188 by 2026-12-06) are newer than this nightly.
+
+- **Official tarball** (`UPSTREAM_ZIG_VERSION=master pixi run -q bash
+  scripts/compare-upstream-zig.sh`): all five linux-64 examples build
+  unchanged. LLVM/LLD 23.1.4 (0.17: 22.1.8); binaries ~6% larger (hello
+  3.93 → 4.19 MB); `NEEDED` sets identical to the conda 0.17.1 builds.
+- **Through the backend with conda zig 0.18-dev** (testbed copy with
+  `zig = ">=0.18.0.dev0,<0.19"` and `channels = ["conda-forge/label/zig_dev",
+  "conda-forge"]`): the full 16-artifact matrix builds; verify-artifacts
+  and the CI greps pass; package names and hashes equal the 0.17 ones (zig
+  is a build dependency); the four linux-64 binaries run (`hello-zig`
+  reports `zig 0.18.0`); the `options-zig` drift test passes (25 checks).
+  No example source change and no backend change was needed for 0.18
+  itself.
+- **API churn reported by the r-zig sessions** (Dir walker,
+  `Target.isBSD` deprecated, `Dependency.builder` → `Dependency.package`
+  at codeberg 632311d): none of the testbed examples uses them.
+- **`zig-pkg/` in the source tree — a 0.17 bug, fixed in the backend.**
+  Since 0.17 `zig build` unpacks fetched (URL) dependencies into
+  `<build root>/zig-pkg/<name>-<hash>/`, and the build root is the
+  package's source tree, which the backend builds in place. Reproduced
+  with a `file://` URL dependency through `pixi publish` on the pushed
+  backend: the build wrote `zig-pkg/greeter-…/build.zig.zon` into the
+  checkout, and the next `pixi publish` with no user change rebuilt
+  (the backend's `**/build.zig.zon` input glob matched the new file). The
+  backend now exports `ZIG_LOCAL_PKG_DIR="$SRC_DIR/.zig-pkg"` (suppressed
+  when the user sets it in `env`) and adds `!**/zig-pkg/**` to the input
+  globs. Re-tested: the source tree stays clean, the second publish is an
+  artifact cache hit, and a hand-made `zig-pkg/` does not invalidate it.
+  Fetched tarballs stay in the global cache (`p/<name>-<hash>.tar.gz`),
+  so the per-build directory re-extracts without network. The path-dep
+  example `zon-dep-zig` never fetches, which is why the matrix missed it.
+- **Offline idea, not built**: both 0.17.1 and 0.18-dev accept
+  `zig build --system <dir>`, a read-only package directory that disables
+  fetching. Conda packages that ship zig packages into a prefix directory
+  plus a backend option passing `--system` would give URL dependencies a
+  hermetic path.
+
+## Update 2026-12-24 — backend changes measured against 0.17.1 build 1
+
+- **conda-forge**: `main` still 0.17.1 build 1 (no commits since
+  2026-11-27). The `zig_dev` label is at `0.18.0-dev.1926+f34eb1057`
+  (2026-12-21); a pixi 0.87.0 build of hello-zig selected it through a
+  channel-qualified `toolchain-package = "conda-forge/label/zig_dev::zig>=0.18.0.dev0"`
+  (workspace channels `conda-forge/label/zig_dev`, `conda-forge`, no `zig`
+  build dependency) and the binary printed `hello from zig 0.18.0`. Dev
+  branch PRs #272–#280 add unix-hosted `win-64-gnu`/`win-arm64-gnu`
+  variants and an opt-in mingw mode; nothing touches `activate.sh`,
+  `ZIG_LIBCXX` or `zig ar`, and the backend's explicit `-gnu` triples are
+  unaffected.
+- **`ZIG_LIBCXX` is now unset by the backend.** Measured on an Intel Mac
+  with 0.17.1: under `ZIG_LIBCXX=shared` (which the activation sets inside
+  rattler-build) `zig c++` links `@rpath/libc++.1.dylib` with no
+  `LC_RPATH`, and the binary aborts at load. The `$BUILD_PREFIX/lib` probe
+  described in the 2026-12-03 update is gone; the warning fires only when
+  the user sets `ZIG_LIBCXX=shared` through `env`.
+- **macOS `zig ar` cannot create archives** (`zig ar rcs` fails with
+  "unable to open", same Mac); `AR`/`RANLIB` are no longer exported on
+  macOS build machines.
+- **`zig cc` with a glibc-versioned triple exits 1 on compiler queries**
+  (`-dumpversion`, `-dumpmachine`, `-v`, `-print-*`); `$CC`/`$CXX` are now
+  wrappers that drop the version for calls without an input file. Also
+  measured: `__DATE__` is an error at `-O1` and above
+  (`-Werror=date-time`), fine at `-O0`; zig cc emits DWARF at `-O1`+
+  without `-g`. The wrappers prefix `-g0 -fno-sanitize=undefined
+  -Wno-error=date-time`.
+- **`zig objcopy` cannot strip** (0.17.1: "unimplemented" for every strip
+  flag on ELF; Mach-O and PE rejected with `InvalidElfMagic`). The new
+  `strip` option uses conda-forge `llvm-tools` (23.1.7): `llvm-strip
+  --strip-debug` works on all three formats and re-signs ad-hoc-signed
+  Mach-O files (code slot hashes recomputed and compared). zig's Mach-O
+  linker ignores `ZERO_AR_DATE`, so the debug map's object mtimes still
+  reach `LC_UUID`.
+- **Mach-O `-rpath` works**: `zig cc -Wl,-rpath`, `zig build-exe -rpath`,
+  an `@rpath` dylib link and `addRPathSpecial` all emit `LC_RPATH` with
+  0.16.0 and 0.17.1; the old draft upstream issue is withdrawn.
+- **System package mode** (`zig build --system <dir>`, 0.17.1): never
+  fetches, takes URL dependencies from `<dir>/<hash>/`; but an exported
+  `ZIG_LOCAL_PKG_DIR` overrides the `--system` directory (zig looks only
+  there). The backend's `system-package-dir` therefore drops its
+  `ZIG_LOCAL_PKG_DIR` export.
+- **zig master** `0.18.0-dev.2015+515fccac4` (LLD 23.1.4): all five
+  linux-64 examples build, `NEEDED` identical to the conda-forge 0.17.1
+  artifacts.
+
 ## Feedstock patches: downstream impact (measured 2026-09-30)
 
 The feedstock carries ~30 patches (`recipe/PATCH_MANIFEST.yaml`, scored
@@ -471,7 +525,7 @@ from `ziglang.org/download/index.json` (sha256 verified), on linux-64.
 | `Lld.zig-prefer-shared-libcxx` (unconditional as measured; **darwin-only, opt-in via `ZIG_LIBCXX=shared`** since 2026-10-21) | **if a `libc++.so*`/`libc++*.dylib` is resolvable next to `zig_lib_dir`, `zig c++` links it dynamically instead of the bundled static libc++.** Measured: 4.8 MB self-contained binary → 1.5 MB with `NEEDED libc++.so.1`. Fires for native *and* explicit same-arch targets (`-Dtarget=x86_64-linux-gnu.2.28` on a linux-64 host), so the backend's always-explicit target does not avoid it. Absent libc++: identical to upstream (318 libc++ symbols bundled). |
 | `main.zig-fuse-ld-lld-cc-path` (unconditional) | `zig cc -fuse-ld=lld` switches to LLD silently and forwards unknown linker flags as `-Wl,`. Upstream warns "argument unused" and ignores it. Only matters for C build steps passing linker flags. |
 | `linux/target.zig-glibc-needs-libunwind` (linux) | libunwind forced for all glibc link modes. No measurable size or symbol difference in the probes. |
-| `linux/link.zig-01/02/03` ld-script trio (linux) | conda's glibc 2.17 sysroot ships `libc.so` as a linker script. Inert for us (we link zig's bundled glibc via the `.2.28` triple suffix). `allow_so_scripts` default flip is reversible with `-fno-allow-so-scripts`. |
+| `linux/link.zig-01/02/03` ld-script trio (linux) | conda's glibc sysroot (2.17 when measured; conda-forge defaults to 2.28 now) ships `libc.so` as a linker script. Inert for us (we link zig's bundled glibc via the `.2.28` triple suffix). `allow_so_scripts` default flip is reversible with `-fno-allow-so-scripts`. |
 | `linux/Sema.zig-shr-exact-safety-downgrade` (linux; **dropped** in 0.17.1) | codegen change in safe modes for all LLVM targets. A minimal `@shrExact` violation panicked identically on both toolchains (fold did not reproduce). Cannot affect the backend's `ReleaseFast` default. |
 
 Cross outputs for `aarch64-macos` and `x86_64-windows-gnu` were identical in
@@ -491,10 +545,11 @@ Non-patch differences: the conda wrappers default Windows to
   fires when something puts conda `libcxx` into the *build* prefix (e.g. a
   `build-dependencies` entry on `libcxx`, `clangxx`, or an LLVM-based tool
   that pulls it). The resulting package then depends on `libc++.so.1` at
-  runtime without declaring it. The backend now emits a warning at build
-  time when `libc++` is found in `$BUILD_PREFIX/lib` on a native build; C++
-  consumers should declare `libcxx` as a *host* dependency (run-exports
-  cover the runtime) or keep it out of build deps.
+  runtime without declaring it. (As of 2026-09-30; superseded: since
+  0.17.1 build 1 the probe is macOS-only and opt-in through
+  `ZIG_LIBCXX=shared`, and since 2026-12-24 the backend unsets
+  `ZIG_LIBCXX`, so C++ links zig's static libc++ unless the user sets it
+  through `env`; see "Update 2026-12-24".)
 - **DT_NEEDED overlinking** was unavoidable with the conda binary up to
   0.17.0 build 0. Fixed by the feedstock in October 2026: no extra glibc
   entries on 0.17.1 build 1.

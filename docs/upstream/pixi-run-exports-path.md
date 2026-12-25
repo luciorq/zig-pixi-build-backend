@@ -1,8 +1,13 @@
 # Draft issue for prefix-dev/pixi — `[package.run-exports]` with path source packages resolves one directory too high
 
-Status: DRAFT, not yet filed. Evidence gathered 2026-08-25 against pixi
-0.76.2 (workspace features exercised through a pixi-build backend; the
-behavior is in pixi itself, not the backend).
+Status: **FIXED UPSTREAM, do not file** (re-tested 2026-12-24 on pixi
+0.87.0). With `[package.run-exports.weak] libgreet = { path = "." }` in
+libgreet and no explicit run dependency in greet-cli, `pixi run demo`
+resolves, the lock stores `path: ../libgreet` for greet-cli's run
+dependency, the built greet-cli has `libgreet *` in `depends`, and the
+program loads libgreet from the environment. `examples/greet-zig` now uses
+the run-export. Original evidence: 2026-08-25 against pixi 0.76.2; kept
+below as history.
 
 ## Title
 

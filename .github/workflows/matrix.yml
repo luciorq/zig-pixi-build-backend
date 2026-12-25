@@ -1,8 +1,10 @@
-# Build the pixi-build-zig backend from the fork, produce the ten-artifact
-# cross matrix (hello-zig + zlib-zig x five platforms) on a single linux
-# runner, then EXECUTE the cross-built binaries on real macOS arm64 and
-# Windows runners (and aarch64 via qemu) — proving the artifacts run, not
-# just that they build.
+# Build the pixi-build-zig backend from the fork, produce the 17-package
+# matrix on a single linux runner (hello-zig and zlib-zig for five
+# platforms, zon-dep-zig and greet-zig for linux-64 and win-64, options-zig
+# for linux-64), then EXECUTE the cross-built binaries on real linux
+# aarch64, macOS arm64, macOS x86_64 and Windows runners, proving the
+# artifacts run, not just that they build. zlib-zig is built with
+# `strip = true`, hello-zig without, so both kinds run everywhere.
 name: cross-matrix
 
 on:
@@ -100,6 +102,20 @@ jobs:
           grep -q "Mach-O 64-bit x86_64" verify.out
           grep -q "PE32+ executable" verify.out
 
+      # No binary may need a newer glibc or macOS than its package's
+      # __glibc/__osx run requirement says (it would install where it
+      # cannot load).
+      - name: Check platform floors against run requirements
+        working-directory: testbed
+        run: pixi exec --spec python=3.12 --spec zstandard -- python scripts/check-platform-floors.py dist
+
+      # Recompute every code slot hash of each Mach-O signature: llvm-strip
+      # (strip = true) rewrites the binaries and must re-sign them, or arm64
+      # macOS kills them at launch.
+      - name: Check Mach-O ad-hoc code signatures
+        working-directory: testbed
+        run: pixi exec --spec python=3.12 --spec zstandard -- python scripts/check-macho-signature.py --dist dist
+
       - name: Clean build work directories before the demos
         working-directory: testbed
         run: |
@@ -118,13 +134,6 @@ jobs:
         working-directory: testbed
         run: pixi run demo-greet 2>&1 | grep "hello from libgreet on x86_64-linux"
 
-      - name: Run the cross-built aarch64 binary under qemu
-        working-directory: testbed
-        run: |
-          sudo apt-get update -q && sudo apt-get install -y -q qemu-user
-          pixi exec --spec python=3.12 --spec zstandard -- \
-            python scripts/extract-conda.py --find dist --name hello_zig --subdir linux-aarch64 extracted-aarch64
-          qemu-aarch64 extracted-aarch64/bin/hello-zig 2>&1 | grep "aarch64-linux"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -151,17 +160,18 @@ jobs:
       # conda-forge patches its zig (docs/conda-forge-zig-compiler.md,
       # "Feedstock patches"). Rebuild the linux-64 examples with the
       # sha256-verified official tarball from ziglang.org and report NEEDED
-      # and size differences. Fails only if the upstream build breaks; the
-      # expected steady-state diff is the extra glibc NEEDED entries added
-      # by the feedstock's --no-as-needed patch.
+      # and size differences. Fails only if the upstream build breaks or
+      # NEEDED differs unexpectedly; since zig 0.17.1 build 1 dropped the
+      # feedstock's --no-as-needed patch, the expected diff is none.
       - name: Build examples with upstream zig and diff against conda artifacts
         working-directory: testbed
         run: pixi run -q bash scripts/compare-upstream-zig.sh | tee compare-upstream.out
       - name: Assert the diff is the known as-needed delta only
         working-directory: testbed
         run: |
-          # Every NEEDED difference must be explained by the as-needed patch:
-          # only-conda entries drawn from the glibc set, nothing only-upstream.
+          # Nothing only-upstream, and no C++ runtime only on the conda side.
+          # (Extra glibc entries only-conda were the old --no-as-needed
+          # patch, gone since zig 0.17.1 build 1; still tolerated here.)
           ! grep -E 'only-upstream=\{[^}]+\}' compare-upstream.out
           ! grep -E 'only-conda=\{[^}]*\b(lib(c\+\+|stdc\+\+|unwind|gcc_s))' compare-upstream.out
       - uses: actions/upload-artifact@v7
@@ -186,17 +196,29 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install zstandard
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.87.0
+          run-install: false
 
       # Executing these binaries is the real test of zig's ad-hoc code
       # signature: macOS arm64 kills unsigned or invalidly signed binaries.
+      # zlib-zig is stripped, so llvm-strip's re-signing is tested too.
       - name: Run cross-built hello-zig
         run: |
           python scripts/extract-conda.py --find dist --name hello_zig --subdir osx-arm64 extracted-hello
           extracted-hello/bin/hello-zig 2>&1 | grep "aarch64-macos"
-      - name: Run cross-built zlib-zig (static libz)
+      # Installed from a local channel: the binary loads conda-forge's
+      # @rpath/libz.1.dylib through the LC_RPATH its build.zig added
+      # (relocation is skipped on macOS cross builds).
+      - name: Run cross-built zlib-zig (stripped, libz dylib from conda)
         run: |
-          python scripts/extract-conda.py --find dist --name zlib-zig --subdir osx-arm64 extracted-zlib
-          extracted-zlib/bin/zlib-zig 2>&1 | grep "zlib .* on aarch64-macos"
+          python scripts/make-local-channel.py dist channel
+          pixi exec --spec rattler-index -- rattler-index fs channel
+          pixi exec -c "$PWD/channel" -c conda-forge --spec zlib-zig -- \
+            sh -c 'zlib-zig; otool -L "$(command -v zlib-zig)"' 2>&1 | tee out.txt
+          grep "zlib .* on aarch64-macos" out.txt
+          grep "@rpath/libz.1.dylib" out.txt
 
   run-windows:
     name: execute on Windows x64
@@ -236,3 +258,71 @@ jobs:
           python scripts/extract-conda.py --find dist --name libgreet --subdir win-64 extracted-greet
           python scripts/extract-conda.py --find dist --name greet-cli --subdir win-64 extracted-greet
           ./extracted-greet/Library/bin/greet-cli.exe 2>&1 | grep "hello from libgreet on x86_64-windows"
+
+  # Native arm64 linux: rattler-build relinks zlib-zig with patchelf (it
+  # gets an RPATH to conda's libz), the case another zig-built project saw
+  # crash on aarch64 and qemu could not reproduce. Installing from a local
+  # channel is how users get the package: libz comes from conda-forge
+  # through that RPATH, not from the runner.
+  run-linux-aarch64:
+    name: execute on linux aarch64
+    needs: build
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: conda-packages
+          path: dist
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.87.0
+          run-install: false
+      - name: Index the built packages as a local channel
+        run: |
+          pixi exec --spec python=3.12 --spec zstandard -- python scripts/make-local-channel.py dist channel
+          pixi exec --spec rattler-index -- rattler-index fs channel
+      - name: Run hello-zig (static, unstripped)
+        run: pixi exec -c "$PWD/channel" -c conda-forge --spec hello_zig -- hello-zig 2>&1 | grep "aarch64-linux"
+      - name: Run zlib-zig (stripped, libz from conda through the relinked RPATH)
+        run: |
+          pixi exec -c "$PWD/channel" -c conda-forge --spec zlib-zig -- \
+            sh -c 'zlib-zig; ldd "$(command -v zlib-zig)"' 2>&1 | tee out.txt
+          grep "zlib .* on aarch64-linux" out.txt
+          grep -E 'libz\.so\.1 => .*/bin/\.\./lib/libz\.so\.1' out.txt
+
+  # x86_64 macOS runs unsigned code, and zig signs only arm64 binaries;
+  # this checks the 13.0 deployment target, and the stripped zlib-zig
+  # loading conda's libz dylib, on Intel hardware.
+  run-macos-intel:
+    name: execute on macOS x86_64
+    needs: build
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: conda-packages
+          path: dist
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.87.0
+          run-install: false
+      - name: Index the built packages as a local channel
+        run: |
+          pixi exec --spec python=3.12 --spec zstandard -- python scripts/make-local-channel.py dist channel
+          pixi exec --spec rattler-index -- rattler-index fs channel
+      - name: Run hello-zig (unstripped)
+        run: pixi exec -c "$PWD/channel" -c conda-forge --spec hello_zig -- hello-zig 2>&1 | grep "x86_64-macos"
+      - name: Run zlib-zig (stripped, libz dylib from conda)
+        run: |
+          pixi exec -c "$PWD/channel" -c conda-forge --spec zlib-zig -- \
+            sh -c 'zlib-zig; otool -L "$(command -v zlib-zig)"' 2>&1 | tee out.txt
+          grep "zlib .* on x86_64-macos" out.txt
+          grep "@rpath/libz.1.dylib" out.txt

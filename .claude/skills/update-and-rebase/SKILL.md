@@ -58,7 +58,7 @@ git status --short                      # must be clean
 find crates/pixi_build_zig -name '*.pending-snap' -delete
 git fetch upstream main
 git branch -f backup/feat-pixi-build-zig-pre-rebase-$(date +%Y%m%d) HEAD
-git log --format='%h %s' upstream/main..HEAD      # the fork commits (currently 13, +1 once the 2026-12-03 port is committed)
+git log --format='%h %s' upstream/main..HEAD      # the fork commits (15 as of 2026-12-24, plus whatever the user committed since)
 git merge-tree --write-tree --name-only HEAD upstream/main | head   # preview conflicts
 GIT_EDITOR=true git rebase upstream/main
 ```
@@ -73,8 +73,15 @@ git add Cargo.lock
 GIT_EDITOR=true git rebase --continue
 ```
 
-Repeat until `Successfully rebased`. A compile error after the rebase (not a
-conflict) usually means a framework API change; 2026-12-03 examples:
+Repeat until `Successfully rebased`. Uncommitted fork work: `git stash
+push` before the rebase and `git stash pop --index` after it (keeps the
+staged state). A compile error or a failing test after the rebase (not a
+conflict) usually means a framework API change. 2026-12-24: #7745
+(`rattler_conda_types` 0.61) made version `FromStr` strict, so semver
+prerelease versions from `build.zig.zon` (`0.1.0-dev.3`) failed until the
+reader switched to `VersionWithSource::from_str(raw,
+ParseStrictness::Lenient)`; no compile error, only a test catches it.
+2026-12-03 examples:
 `MetadataProvider::version` → `VersionWithSource` (#7522), `GenerateRecipe`
 needs `type Recipe = SingleOutputRecipe` (#7381), minijinja 3 renders
 `minijinja::value::Serde(self)`, and the crate-level
@@ -134,7 +141,7 @@ harness kills background tasks under memory pressure, and pixi installs are
 memory-hungry. Foreground commands may take up to 10 minutes each.
 
 ```sh
-cd ../pixi && cargo build -p pixi-build-zig && cargo test -p pixi-build-zig   # 51 tests
+cd ../pixi && cargo build -p pixi-build-zig && cargo test -p pixi-build-zig   # 60 tests (2026-12-24)
 cd "$PIXI_PROJECT_ROOT"
 SCRATCH=/data/gamma/luciorq/workspaces/temp/zig-pixi-build-backend-scratch   # on gamma: heavy work off the root disk
 mv dist "$SCRATCH/dist-prev-$(date +%Y%m%d)" 2>/dev/null; mkdir -p dist   # keep old hashes to compare
@@ -142,18 +149,42 @@ mv dist "$SCRATCH/dist-prev-$(date +%Y%m%d)" 2>/dev/null; mkdir -p dist   # keep
 # without this, a backend change is silently not exercised ("artifact cache
 # hit" at -vv). Gitignored build cache, safe to drop.
 rm -rf examples/*/.pixi/artifacts-v0
+# The build work dirs (examples/*/.pixi/bld, ~5.6 GB per 5-platform example)
+# live on gamma's root disk, which runs near full (2026-12-24: 72 KB free
+# mid-matrix, "No space left on device"). Check df first and drop the bld
+# dirs between groups; they are rebuildable state, CI drops them too.
+df -h /
 pixi run cross-hello-all        # 5 platforms
 pixi run cross-zlib-all         # 5 platforms
+rm -rf examples/*/.pixi/bld
 pixi run build-zon-dep && pixi run cross-zon-dep-win64
 pixi run build-greet   && pixi run cross-greet-win64
-ls dist | wc -l                 # expect 16
+rm -rf examples/*/.pixi/bld examples/*/*/.pixi/bld
+ls dist | wc -l                 # expect 16 (17 after demo-options)
 bash scripts/verify-artifacts.sh | tee "$SCRATCH/verify.out"
 ```
+
+Check the run requirements and the macOS floor (since 2026-12-24): every
+linux package depends on `__glibc >=2.28`, every osx package on
+`__osx >=13.0`, Windows packages on neither, and the macOS binaries are
+stamped `minos 13.0` (`llvm-objdump --macho --private-headers`, LC_BUILD_VERSION).
 
 Apply the same greps CI uses on `verify.out` (from
 `.github/workflows/matrix.yml`, step "Verify artifact layouts"): the seven
 `Library/...` Windows paths, `ELF 64-bit LSB executable, ARM aarch64`,
-`Mach-O 64-bit arm64`, `Mach-O 64-bit x86_64`, `PE32+ executable`.
+`Mach-O 64-bit arm64`, `Mach-O 64-bit x86_64`, `PE32+ executable`. Then
+the two checks CI runs after it, both must exit 0:
+
+```sh
+pixi exec --spec python=3.12 --spec zstandard -- python -I scripts/check-platform-floors.py dist
+pixi exec --spec python=3.12 --spec zstandard -- python -I scripts/check-macho-signature.py --dist dist
+```
+
+The first fails a binary needing a newer glibc/macOS than its package's
+`__glibc`/`__osx`; the second recomputes every arm64 code signature (zlib-zig
+is built with `strip = true`, and llvm-strip must re-sign). Strip check:
+zlib-zig's linux binary is ~0.47 MB stripped vs ~3.7 MB unstripped, and the
+win-64 package carries no `.pdb`.
 
 Then the demos, one at a time, each grepping its expected line:
 
@@ -171,9 +202,10 @@ diffs `NEEDED`/size against `dist/`):
 pixi run -q bash scripts/compare-upstream-zig.sh
 ```
 
-The only expected difference is `only-conda={libdl libm libresolv librt
-libutil}` on dynamically linked binaries (conda-forge's `--no-as-needed`
-patch). Anything `only-upstream`, or libc++/libstdc++/libunwind appearing
+Since conda-forge zig 0.17.1 build 1 the expected difference is **none**
+(the feedstock dropped its `--no-as-needed` patch, which used to add
+`only-conda={libdl libm libresolv librt libutil}`). Anything `only-upstream`,
+reappearing extra glibc entries, or libc++/libstdc++/libunwind appearing
 only on the conda side, is a regression to investigate against
 `docs/conda-forge-zig-compiler.md` ("Feedstock patches"). When the zig
 feedstock ships a new build, re-run this before trusting the matrix.
@@ -229,8 +261,16 @@ calls must too); the first `zig build` against an empty global cache
 compiles the build system (~100 s), so point `ZIG_GLOBAL_CACHE_DIR` at a
 reusable directory when timing things.
 
-Not reproducible locally (no `qemu-aarch64` installed): the aarch64
-execution step, and the macOS/Windows execution jobs. CI covers them.
+Not reproducible on this linux-64 machine: execution on linux aarch64,
+macOS arm64, macOS x86_64 and Windows; CI runs each natively. The local
+substitute is structural: `scripts/check-platform-floors.py`,
+`scripts/check-macho-signature.py --dist dist`, and `llvm-objdump --macho
+--private-headers` for `LC_RPATH`/`LC_LOAD_DYLIB` (zlib-zig on macOS must
+show `@rpath/libz.1.dylib` and `LC_RPATH @loader_path/../lib`). To run a
+package the way users get it, index `dist/` as a channel
+(`scripts/make-local-channel.py dist <dir>`, then `pixi exec --spec
+rattler-index -- rattler-index fs <dir>`) and `pixi exec -c <dir> -c
+conda-forge --spec <pkg> -- <cmd>`.
 
 Build hashes in `dist/` should match the previous run unless the zig build
 or backend recipe changed; a hash change is worth explaining in the report.
@@ -285,9 +325,12 @@ gh run view <run-id> --repo luciorq/zig-pixi-build-backend --json status,conclus
   --jq '"\(.status) \(.conclusion)", (.jobs[] | "\(.conclusion // .status)\t\(.name)")'
 ```
 
-Expect four green jobs: `build matrix (linux-64)`, `compare against
-upstream zig (linux-64)`, `execute on macOS arm64`, `execute on Windows x64`.
-Runners are pinned (ubuntu-26.04, macos-26, windows-2025) and so is pixi
+Expect six green jobs: `build matrix (linux-64)`, `compare against
+upstream zig (linux-64)`, `execute on macOS arm64`, `execute on Windows x64`,
+`execute on linux aarch64`, `execute on macOS x86_64`. Runners are pinned
+(ubuntu-26.04, ubuntu-26.04-arm, macos-26, macos-26-intel, windows-2025;
+actionlint's label list does not know the 26.04 ones yet, run it with
+`-ignore 'label "ubuntu-26.04(-arm)?" is unknown'`) and so is pixi
 (`setup-pixi` `pixi-version`); bump them together with the build machines.
 
 **Runner change gate**: the new runner must build the same packages as the
@@ -312,8 +355,9 @@ pixi exec --spec python=3.12 --spec zstandard -- python -I scripts/diff-conda-ar
 Linux packages and pure-zig Windows packages must come out `same`. Two
 groups differ on every run, runner or not (the script's docstring has the
 details): all macOS binaries (debug-map object mtimes, then UUID and code
-signature) and Windows binaries built from C sources (the PDB records
-`-source-date-epoch <build time>` and random temp object names). A DIFF
+signature) and Windows binaries built from C sources (the PDB, or with
+`strip` the binary's PDB GUID, records random temp object names; the build
+time no longer does since the backend pins `SOURCE_DATE_EPOCH`). A DIFF
 outside those groups fails the gate. First gate 2026-12-15: runs
 49604568734 (ubuntu-24.04) vs 49604582292 (ubuntu-26.04), 10/17 `same`,
 the other 7 exactly those groups. A pixi bump changes the work-dir key and

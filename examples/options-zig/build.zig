@@ -32,6 +32,8 @@ pub fn build(b: *std.Build) void {
     exe.root_module.addOptions("build_options", options);
     // Build input outside src/, covered by `extra-input-globs = ["assets/**"]`.
     exe.root_module.addAnonymousImport("banner", .{ .root_source_file = b.path("assets/banner.txt") });
+    // URL dependency served from zig-vendor/ (`system-package-dir`).
+    exe.root_module.addImport("offline_dep", b.dependency("offline_dep", .{}).module("offline_dep"));
 
     b.installArtifact(exe);
 }

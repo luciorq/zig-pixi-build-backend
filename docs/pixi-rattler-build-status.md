@@ -1,6 +1,6 @@
 # pixi / pixi-build backends / rattler-build — tracking note
 
-Reviewed 2026-12-03. Companion to `conda-forge-zig-compiler.md`; records
+Reviewed 2026-12-24. Companion to `conda-forge-zig-compiler.md`; records
 the upstream state the pixi-build-zig fork (`../pixi`, branch
 `feat/pixi-build-zig`) is measured against.
 
@@ -8,13 +8,28 @@ the upstream state the pixi-build-zig fork (`../pixi`, branch
 
 | component | fork (`../pixi`) | upstream pixi `main` | latest published |
 |---|---|---|---|
-| pixi | 0.86.0 | 0.86.0 (tag 2026-12-03) | **0.86.0** |
+| pixi | 0.87.0+ (`238b45604`) | `238b45604` (2026-12-22) | **0.87.0** (2026-12-14) |
 | `pixi-build-api-version` | 7 | 7 | 7 |
-| `rattler_build_core` | 0.2.27 | 0.2.27 | **0.2.28** |
-| `rattler_build_recipe` | 0.1.27 | 0.1.27 | **0.1.27** |
-| `rattler_conda_types` | 0.59.0 | 0.59.0 | 0.59.0 |
-| `rattler` | 0.55.10 | 0.55.10 | 0.55 |
-| rattler-build CLI | — | — | **0.81.0** (2026-11-20) |
+| `rattler_build_core` | 0.2.31 | 0.2.31 | **0.2.31** |
+| `rattler_build_recipe` | 0.1.30 | 0.1.30 | **0.1.30** |
+| `rattler_build_script` | 0.2.25 | 0.2.25 | **0.2.25** |
+| `rattler_conda_types` | 0.61.0 | 0.61.0 | **0.61.0** |
+| `rattler` | 0.56.0 | 0.56.0 | 0.56 |
+| rattler-build CLI | — | — | **0.82.0** (2026-12-21) |
+
+Fork rebased 2026-12-24 onto upstream `238b45604` (71 commits absorbed, 15
+fork commits replayed and still signed, Cargo.lock-only conflicts). One
+port: #7745 moved `rattler_conda_types` to 0.61, whose `FromStr` for
+versions is strict and rejects `-`; zig versions are semver, so a
+`build.zig.zon` version like `0.1.0-dev.3` failed. The zon reader now
+parses with `ParseStrictness::Lenient` like the rust, python, r and ros
+backends (`-` reads as `_`), with a test. #7707 (`default_variants` gained
+parameters) does not affect the zig crate, which does not override it.
+rattler-build 0.82.0 notes: build scripts use the build env's bash when
+present (#3007); no backend change needed. `cargo test -p pixi-build-zig`:
+60 passed (new: `strip` and `system-package-dir` options, `env` precedence
+for the C toolchain variables, lenient versions); clippy and fmt clean. Backup ref:
+`backup/feat-pixi-build-zig-pre-rebase-20261224`.
 
 Fork rebased 2026-12-03 onto upstream `389b8dc71` (274 commits absorbed,
 13 fork commits replayed, Cargo.lock-only conflicts on 2 picks). Unlike
@@ -87,10 +102,11 @@ Parity follow-ups, done the same day (staged with the port):
   level via `pixi_build_backend::cli::build_tool_verbosity_flag()`. Zig
   mapping: `pixi -vv` → `--summary all`, `pixi -vvv` → `--summary all
   --verbose`; verified end to end with `pixi publish -vv/-vvv`.
-- Shared libc++ warning: only on native macOS builds and only when
-  `ZIG_LIBCXX=shared` at run time; probes `libc++.1.dylib`/`libc++.dylib`
-  (the feedstock's own names). The macOS execution itself is unverified
-  locally; CI's macOS job runs the C examples, not a libc++ probe.
+- Shared libc++ warning (as of 2026-12-03): only on native macOS builds
+  and only when `ZIG_LIBCXX=shared` at run time; it probed
+  `libc++.1.dylib`/`libc++.dylib`. Superseded 2026-12-24: the backend
+  unsets `ZIG_LIBCXX` and warns only when the user sets it to `shared`
+  through `env`; there is no dylib probe any more.
 
 **Testing gotcha**: pixi caches source builds in
 `examples/*/.pixi/artifacts-v0` and the key does **not** include the
@@ -203,17 +219,24 @@ relocation is disabled (per-file guard instead of global early return).
 
 | draft | duplicate upstream? | still reproduces on latest? |
 |---|---|---|
-| pixi run-exports path off-by-one | none found (searched 2026-12-03) | not re-tested on 0.86.0 |
-| rattler-build relinker `LC_RPATH` add | none (searched 2026-12-03; #2717 is the closed `@executable_path` one) | yes, guard unchanged |
-| zig Mach-O `-rpath` dropped | none on Codeberg (`q=LC_RPATH`, 2026-12-03) | not re-tested |
+| pixi run-exports path off-by-one | none found (searched 2026-12-24) | **no: fixed upstream**, works on 0.87.0 (re-tested 2026-12-24; `examples/greet-zig` uses the run-export again) |
+| rattler-build relinker `LC_RPATH` add | none (searched 2026-12-24; #2717 is the closed `@executable_path` one) | yes, guard unchanged (`macos/link.rs` last touched 2026-10-12) |
+| zig Mach-O `-rpath` dropped | none on Codeberg | **no: withdrawn 2026-12-24**, zig 0.16.0 and 0.17.1 emit `LC_RPATH` in every variant |
 
 ## Action items
 
-1. ~~Rebase the fork onto upstream `main`~~ — done 2026-12-03 (see above).
-2. Re-test the run-exports off-by-one on pixi 0.86.0 before filing.
+1. ~~Rebase the fork onto upstream `main`~~ — done 2026-12-24 onto
+   `238b45604` (see above).
+2. ~~Re-test the run-exports off-by-one before filing~~ — 2026-12-24:
+   fixed upstream (pixi 0.87.0); draft marked, example switched back.
 3. ~~If bumping straight to recipe 0.1.15, patch the three signature
    changes above~~ — upstream itself is on recipe 0.1.27 now.
 4. ~~Port #7654 shell quoting~~ — done 2026-12-03 (`install_prefix`
    stays double-quoted, it holds `$PREFIX`/`%LIBRARY_PREFIX%`).
 5. ~~`verbosity` (#7573)~~ — done 2026-12-03, log-level derived.
 6. ~~Restrict the shared-libc++ warning to macOS~~ — done 2026-12-03.
+7. ~~`strip` option~~ — done 2026-12-24 (llvm-strip `--strip-debug`,
+   `.pdb` deletion on Windows targets).
+8. ~~Withdraw the zig Mach-O `-rpath` draft~~ — 2026-12-24, not
+   reproducible on zig 0.16.0/0.17.1.
+9. ~~Offline URL dependencies~~ — done 2026-12-24, `system-package-dir`.

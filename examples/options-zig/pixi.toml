@@ -1,6 +1,9 @@
 # Full-surface drift test for the pixi-build-zig backend: every
-# `[package.build.config]` option declared once with a non-default value,
-# built natively on linux-64 only. The backend docs ("Full example") carry
+# `[package.build.config]` option declared once, with a non-default value
+# where one still builds natively on linux-64 (`binary-relocation`,
+# `export-c-toolchain` and `toolchain-package` keep their defaults, spelled
+# out so the keys stay parsed; `target` and `standard-options` stay unset
+# so the -D flags are emitted; `debug-dir` is deprecated and has no effect). The backend docs ("Full example") carry
 # this file verbatim; the update-and-rebase skill diffs the two.
 
 [workspace]
@@ -16,6 +19,11 @@ options_zig = { path = "." }
 
 [tasks]
 options = "options-zig"
+
+# glibc-version = "2.31" below gives the package a `__glibc >=2.31` run
+# requirement; pixi assumes glibc 2.28 unless the workspace declares more.
+[system-requirements]
+libc = "2.31"
 
 # ignore-zon-manifest = true below, so name and version must come from here
 # (the build.zig.zon deliberately carries different values).
@@ -48,6 +56,12 @@ binary-relocation = true
 export-c-toolchain = true
 # The default provider, spelled out so the key stays parsed.
 toolchain-package = "zig"
+# llvm-strip --strip-debug on what the build installed; adds llvm-tools to
+# the build environment.
+strip = true
+# zig build --system zig-vendor: the URL dependency in build.zig.zon does
+# not resolve, so it must come from zig-vendor/<hash>/ (no fetching).
+system-package-dir = "zig-vendor"
 
 # Per-target overrides merge into the base config: `extra-args` and
 # `extra-input-globs` are replaced wholesale, `env` merges with the target's

@@ -1,11 +1,10 @@
 # Producer package: a zig-built shared library with a C ABI
 # (lib/libgreet.* + include/greet.h). Member of the greet-zig workspace.
 #
-# NOTE: the conda-idiomatic way to propagate the runtime dependency would
-# be [package.run-exports.weak] here, but pixi currently re-anchors the
-# run-exported source path with an extra `../`, breaking resolution for
-# path packages (see docs/upstream/pixi-run-exports-path.md). The consumer
-# declares an explicit run-dependency instead.
+# Consumers that host-depend on libgreet get it as a run dependency through
+# the weak run-export below (the conda-idiomatic way). Before pixi 0.87.0
+# the run-exported path was re-anchored with an extra `../` and failed to
+# resolve (docs/upstream/pixi-run-exports-path.md); fixed upstream.
 
 [package]
 publish = true
@@ -17,3 +16,6 @@ backend = { name = "pixi-build-zig", version = "*" }
 
 [package.build-dependencies]
 zig = "0.17.*"
+
+[package.run-exports.weak]
+libgreet = { path = "." }

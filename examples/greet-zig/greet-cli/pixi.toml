@@ -12,10 +12,6 @@ backend = { name = "pixi-build-zig", version = "*" }
 [package.build-dependencies]
 zig = "0.17.*"
 
+# libgreet's weak run-export makes it a run dependency too.
 [package.host-dependencies]
-libgreet = { path = "../libgreet" }
-
-# Explicit because pixi's run-exports path re-anchoring is broken for path
-# source packages — see the note in ../libgreet/pixi.toml.
-[package.run-dependencies]
 libgreet = { path = "../libgreet" }

@@ -1,0 +1,11 @@
+.{
+    .name = .offline_dep,
+    .version = "1.0.0",
+    .fingerprint = 0x3552e708943092c0,
+    .minimum_zig_version = "0.14.0",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}
