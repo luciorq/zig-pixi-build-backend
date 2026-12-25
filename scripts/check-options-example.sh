@@ -28,15 +28,15 @@ if ! pixi publish --path "$ex" --target-dir "$dist" > "$log" 2>&1; then
 fi
 
 echo "== build log"
-check "extra-args: -Dgreeting=drift reached zig build"          grep -F -- '-Dgreeting=drift' "$log"
-check "cpu: -Dcpu=x86_64_v2"                                     grep -F -- '-Dcpu=x86_64_v2' "$log"
-check "optimize: -Doptimize=ReleaseSafe"                         grep -F -- '-Doptimize=ReleaseSafe' "$log"
 check "env: OPTIONS_ZIG_DEMO=drift-test visible in the build"    grep -F 'OPTIONS_ZIG_DEMO=drift-test' "$log"
 
 # The exact generated build script (the log wraps long lines and bash's
 # trace re-quotes exports, so assert flags and exports against the file).
 script="$(ls "$ex"/.pixi/bld/options_zig/*/work/conda_build.sh 2>/dev/null | head -1)"
 echo "== generated build script: ${script:-NOT FOUND}"
+check "extra-args: -Dgreeting=drift reached zig build"          grep -F -- '"-Dgreeting=drift"' "$script"
+check "cpu: -Dcpu=x86_64_v2"                                     grep -F -- '"-Dcpu=x86_64_v2"' "$script"
+check "optimize: -Doptimize=ReleaseSafe"                         grep -F -- '"-Doptimize=ReleaseSafe"' "$script"
 check "glibc-version: -Dtarget=x86_64-linux-gnu.2.31"            grep -F -- '-Dtarget=x86_64-linux-gnu.2.31' "$script"
 check "export-c-toolchain: CC is the generated wrapper"          grep -F 'export CC="$SRC_DIR/.zig-cc/cc"' "$script"
 work="$(dirname "$script")"
