@@ -1,6 +1,6 @@
 # pixi / pixi-build backends / rattler-build — tracking note
 
-Reviewed 2026-12-24. Companion to `conda-forge-zig-compiler.md`; records
+Reviewed 2026-12-31. Companion to `conda-forge-zig-compiler.md`; records
 the upstream state the pixi-build-zig fork (`../pixi`, branch
 `feat/pixi-build-zig`) is measured against.
 
@@ -8,7 +8,7 @@ the upstream state the pixi-build-zig fork (`../pixi`, branch
 
 | component | fork (`../pixi`) | upstream pixi `main` | latest published |
 |---|---|---|---|
-| pixi | 0.87.0+ (`238b45604`) | `238b45604` (2026-12-22) | **0.87.0** (2026-12-14) |
+| pixi | 0.87.0+ (`238b45604`) | `369180896` (2026-12-29) | **0.87.0** (2026-12-14) |
 | `pixi-build-api-version` | 7 | 7 | 7 |
 | `rattler_build_core` | 0.2.31 | 0.2.31 | **0.2.31** |
 | `rattler_build_recipe` | 0.1.30 | 0.1.30 | **0.1.30** |
@@ -16,6 +16,19 @@ the upstream state the pixi-build-zig fork (`../pixi`, branch
 | `rattler_conda_types` | 0.61.0 | 0.61.0 | **0.61.0** |
 | `rattler` | 0.56.0 | 0.56.0 | 0.56 |
 | rattler-build CLI | — | — | **0.82.0** (2026-12-21) |
+
+Rebase onto upstream `369180896` tested 2026-12-31, not applied: the 11
+new upstream commits are dependency bumps (tokio 1.55, itertools 0.16,
+zip 9.10.1, fs-err 3.3.3, sevenz-rust2 0.29, lzma-rust2 0.27, cargo
+patches) and docs, with no rattler or backend-framework change. In a
+detached worktree all 16 fork commits replay with the usual two
+Cargo.lock-only conflicts, `Cargo.toml` equals upstream's, the lock adds
+only `pixi-build-zig`, and with the staged work applied 63 tests pass and
+clippy is clean. Not applied because gpg could not sign in that session
+(the rebase re-signs every fork commit); run it with gpg primed:
+`git stash && git rebase upstream/main` (resolve Cargo.lock with
+`git checkout --ours Cargo.lock && cargo metadata --format-version 1
+>/dev/null && git add Cargo.lock`) `&& git stash pop --index`.
 
 Fork rebased 2026-12-24 onto upstream `238b45604` (71 commits absorbed, 15
 fork commits replayed and still signed, Cargo.lock-only conflicts). One
@@ -240,3 +253,10 @@ relocation is disabled (per-file guard instead of global early return).
 8. ~~Withdraw the zig Mach-O `-rpath` draft~~ — 2026-12-24, not
    reproducible on zig 0.16.0/0.17.1.
 9. ~~Offline URL dependencies~~ — done 2026-12-24, `system-package-dir`.
+10. ~~Mac build machines targeting linux/Windows~~ — done 2026-12-31:
+    `AR=llvm-ar`/`RANLIB=llvm-ranlib` (with `llvm-tools`), measured on a
+    native Intel mac; `examples/ar-zig` and the `build on macOS arm64` CI
+    job cover it.
+11. File `docs/upstream/zig-feedstock-macos-zig-ar.md` on
+    conda-forge/zig-feedstock (user's call). Once a build creates archives
+    again, re-measure before switching mac machines back to `zig ar`.

@@ -55,8 +55,10 @@ adds an `llvm-strip --strip-debug` pass over the installed files)
   for macOS targets, stamped `minos 13.0`).
 - `CC`/`CXX` are wrappers that compile for the same target; a compiler
   query (no input file) drops the glibc version, which zig cc would reject.
-  `AR`/`RANLIB` are not exported on macOS build machines. A variable set
-  through the backend's `env` config wins over each export.
+  `AR`/`RANLIB` are `zig ar`/`zig ranlib`, except on macOS build machines:
+  `llvm-ar`/`llvm-ranlib` for linux/Windows targets, the system `ar` for
+  macOS targets. A variable set through the backend's `env` config wins
+  over each export.
 - `SOURCE_DATE_EPOCH` is pinned and `ZIG_LIBCXX` unset (conda-forge's zig
   activation sets it to `shared`, which links C++ against a libc++ dylib
   without an rpath on macOS).
@@ -64,6 +66,30 @@ adds an `llvm-strip --strip-debug` pass over the installed files)
   when cross-compiled from unix.
 
 ## Verified so far (linux-64 build machine; newest first)
+
+**2026-12-31: macOS build machines and `$AR`.** An independent review
+flagged the untested case of a mac build machine targeting linux or
+Windows, which exported no `AR`. Measured on a native Intel mac (conda-forge
+zig 0.17.1 build 1): with the system's (Apple's) `ar`/`ranlib`, a C archive
+for x86_64 linux, aarch64 linux or Windows links with undefined symbols
+(Apple's `ranlib` indexes only Mach-O members); conda-forge's `zig ar`
+cannot create an archive at all; `llvm-ar` from `llvm-tools` works for all
+three, and Apple's `ar` works for macOS targets. Cause of the `zig ar`
+failure: conda-forge's macOS zig statically contains a second libc++ next
+to the one `libLLVM.dylib` uses, so llvm-ar's `EC !=
+errc::no_such_file_or_directory` is true for ENOENT (draft feedstock issue
+in `docs/upstream/zig-feedstock-macos-zig-ar.md`). The backend now exports
+`AR=llvm-ar`/`RANLIB=llvm-ranlib` (adding `llvm-tools`) on mac machines
+for non-mac targets and nothing for mac targets; new `examples/ar-zig`
+drives `$CC`/`$AR` from `build.zig`, and a new CI job builds on a macOS
+runner. conda-forge zig moved to 0.17.1 build 4 (MinGW
+`--export-all-symbols`, opt-in); every example lockfile now names it, and
+the full matrix rebuilt from a cleared cache on build 4 has the same
+Windows export tables and binary sizes as the build-1 set (the differing
+bytes are lld-link's content-hash timestamp and PDB GUID). 63 unit tests;
+matrix 19/19; verify, floors, signatures, the four demos and `demo-options`
+(33 checks) pass. Upstream pixi's 11 newer commits (dependency bumps) rebase
+cleanly in a test worktree; not applied here because gpg could not sign.
 
 **2026-12-24, round 3: rebase, strip, offline URL deps, real-hardware CI.**
 Fork rebased onto upstream pixi `238b45604` (pixi 0.87.0+, rattler-build
@@ -126,7 +152,8 @@ without a version). (2) On iota, conda-forge zig 0.17.1 with
 `ZIG_LIBCXX=shared` links C++ to `@rpath/libc++.1.dylib` with no LC_RPATH
 and the binary aborts at load; the backend now unsets `ZIG_LIBCXX`. (3) On
 iota, `zig ar rcs` fails ("unable to open"), so `AR`/`RANLIB` are not
-exported on macOS build machines. (4) Not reproduced: r-zig's linux-aarch64
+exported on macOS build machines (refined 2026-12-31: `llvm-ar` for
+linux/Windows targets, see above). (4) Not reproduced: r-zig's linux-aarch64
 crash after rattler-build's patchelf relink (b13 F1). A libc-only aarch64
 program with `atexit` was relinked (new LOAD at 0xff0000 below the
 0x1000000 base, as described) and still ran under qemu-aarch64 with a 2.28
@@ -257,6 +284,19 @@ value, the optimize mode, the CPU model, the embedded asset and the value
 of the vendored URL dependency. The manifest is byte-identical to the "Full
 example" in the backend docs; the update skill diffs the two.
 
+### examples/ar-zig — `$CC`/`$AR` from build.zig
+
+`build.zig` compiles `src/add.c` with `$CC` and archives it with
+`$AR`/`$RANLIB` through `addSystemCommand`, the way a make or autotools
+sub-build would, then links the archive. The link fails unless `AR` can
+index the target's objects, which is what decides the archiver on macOS
+build machines (below). Built natively and for win-64 on linux, and
+natively plus for linux-64 and win-64 on a macOS runner. The tools and the
+target are passed as arguments: zig caches a system command's output by
+its arguments, not its environment, so reading `$CC` inside the command
+let a win-64 build reuse the ELF archive of an earlier linux-64 build
+(`lld-link: unknown file type`; found while writing the example).
+
 ## Usage
 
 The backend is not published to any channel yet, so builds point pixi at a
@@ -275,7 +315,7 @@ Requires the fork checkout at `../pixi` (branch `feat/pixi-build-zig`).
 ## CI
 
 `.github/workflows/matrix.yml` rebuilds the backend from the fork branch,
-builds the 17-package matrix on one linux runner, checks every binary's
+builds the 19-package matrix on one linux runner, checks every binary's
 format and layout, checks that no binary needs a newer glibc or macOS than
 its package's `__glibc`/`__osx` run requirement
 (`scripts/check-platform-floors.py`) and that every arm64 Mach-O code
@@ -287,6 +327,12 @@ on macOS arm64 (macOS kills invalidly signed binaries) and macOS x86_64,
 and on Windows with `zlib.dll` provided via `pixi exec`. zlib-zig is built
 with `strip = true` and hello-zig without, so stripped and unstripped
 binaries run on every platform.
+
+A separate job builds **on** a macOS arm64 runner, the build machine the
+linux job cannot stand in for: native osx-arm64 builds of hello-zig,
+zlib-zig and ar-zig installed from a local channel and run (rattler-build's
+own relocation and signing; Apple's `ar`, nothing exported), and ar-zig
+cross-built for linux-64 and win-64 with the backend's `AR=llvm-ar`.
 
 Runners and pixi are pinned (ubuntu-26.04, ubuntu-26.04-arm, macos-26,
 macos-26-intel, windows-2025;
@@ -305,7 +351,7 @@ record random temporary file names in their PDB (`strip` deletes the
 `.pdb`, but the binary's PDB GUID still differs). The build time no longer
 contributes since the backend pins `SOURCE_DATE_EPOCH`.
 
-A fourth job rebuilds the linux-64 examples with the **official, unpatched
+Another job rebuilds the linux-64 examples with the **official, unpatched
 zig** from ziglang.org (`pixi run compare-upstream`,
 `scripts/compare-upstream-zig.sh`) and diffs `NEEDED` entries and sizes
 against the conda-forge-zig artifacts. conda-forge patches its zig; the

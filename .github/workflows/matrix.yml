@@ -82,6 +82,14 @@ jobs:
           pixi run build-greet
           pixi run cross-greet-win64
 
+      # $CC/$AR/$RANLIB used from build.zig, the way make or autotools use
+      # them; the archive links only if AR can index the target's objects.
+      - name: Build ar-zig (C toolchain exports driven from build.zig)
+        working-directory: testbed
+        run: |
+          pixi run build-ar
+          pixi run cross-ar-win64
+
       - name: Full-surface option drift test (examples/options-zig, linux-64)
         working-directory: testbed
         run: pixi run demo-options
@@ -97,6 +105,7 @@ jobs:
           grep -q "Library/lib/greet.lib" verify.out
           grep -q "Library/include/greet.h" verify.out
           grep -q "Library/bin/greet-cli.exe" verify.out
+          grep -q "Library/bin/ar-zig.exe" verify.out
           grep -q "ELF 64-bit LSB executable, ARM aarch64" verify.out
           grep -q "Mach-O 64-bit arm64" verify.out
           grep -q "Mach-O 64-bit x86_64" verify.out
@@ -258,6 +267,80 @@ jobs:
           python scripts/extract-conda.py --find dist --name libgreet --subdir win-64 extracted-greet
           python scripts/extract-conda.py --find dist --name greet-cli --subdir win-64 extracted-greet
           ./extracted-greet/Library/bin/greet-cli.exe 2>&1 | grep "hello from libgreet on x86_64-windows"
+      - name: Run cross-built ar-zig (archive made with $AR from build.zig)
+        shell: bash
+        run: |
+          python scripts/extract-conda.py --find dist --name ar_zig --subdir win-64 extracted-ar
+          ./extracted-ar/Library/bin/ar-zig.exe 2>&1 | grep "add(2, 3) = 5 on x86_64-windows"
+
+  # The backend on a mac build machine, which the linux job cannot cover:
+  # native macOS builds (rattler-build's own relocation and signing, Apple's
+  # ar) and cross builds to linux/Windows, where the backend exports
+  # llvm-ar (conda-forge's macOS zig ar cannot create archives; Apple's ar
+  # cannot index ELF/COFF members, measured on an Intel mac 2026-12-31).
+  build-macos:
+    name: build on macOS arm64
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      OVERRIDE: pixi-build-zig=${{ github.workspace }}/pixi/target/debug/pixi-build-zig
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: testbed
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: luciorq/pixi
+          ref: feat/pixi-build-zig
+          path: pixi
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: pixi
+      - name: Build the backend
+        working-directory: pixi
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: cargo build -p pixi-build-zig
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.87.0
+          run-install: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install zstandard
+
+      - name: Native osx-arm64 builds (hello-zig, zlib-zig, ar-zig) and run them
+        working-directory: testbed
+        run: |
+          pixi run build-hello
+          pixi run build-zlib
+          pixi run build-ar
+          python scripts/make-local-channel.py dist channel
+          pixi exec --spec rattler-index -- rattler-index fs channel
+          pixi exec -c "$PWD/channel" -c conda-forge --spec hello_zig -- hello-zig 2>&1 | grep "aarch64-macos"
+          pixi exec -c "$PWD/channel" -c conda-forge --spec zlib-zig -- zlib-zig 2>&1 | grep "zlib .* on aarch64-macos"
+          pixi exec -c "$PWD/channel" -c conda-forge --spec ar_zig -- ar-zig 2>&1 | grep "add(2, 3) = 5 on aarch64-macos"
+          # Native: Apple's ar, nothing exported.
+          if grep -h 'export AR=' examples/ar-zig/.pixi/bld/ar_zig/*/work/conda_build.sh; then
+            echo "AR must not be exported on a native mac build"; exit 1
+          fi
+
+      - name: Cross builds to linux-64 and win-64 (llvm-ar exported)
+        working-directory: testbed
+        run: |
+          rm -rf examples/ar-zig/.pixi/bld
+          for p in linux-64 win-64; do
+            PIXI_BUILD_BACKEND_OVERRIDE="$OVERRIDE" pixi publish --path examples/ar-zig --target-platform $p --target-dir dist-cross
+          done
+          grep -h 'export AR="llvm-ar"' examples/ar-zig/.pixi/bld/ar_zig/*/work/conda_build.sh
+          ls dist-cross
+          python scripts/extract-conda.py --find dist-cross --name ar_zig --subdir linux-64 x-linux
+          python scripts/extract-conda.py --find dist-cross --name ar_zig --subdir win-64 x-win
+          file x-linux/bin/ar-zig | grep "ELF 64-bit LSB executable, x86-64"
+          file x-win/Library/bin/ar-zig.exe | grep "PE32+ executable"
 
   # Native arm64 linux: rattler-build relinks zlib-zig with patchelf (it
   # gets an RPATH to conda's libz), the case another zig-built project saw

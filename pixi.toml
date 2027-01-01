@@ -30,6 +30,10 @@ cross-hello-win64 = { cmd = "PIXI_BUILD_BACKEND_OVERRIDE=pixi-build-zig=$PIXI_PR
 cross-hello-osx-arm64 = { cmd = "PIXI_BUILD_BACKEND_OVERRIDE=pixi-build-zig=$PIXI_PROJECT_ROOT/../pixi/target/debug/pixi-build-zig pixi publish --path examples/hello-zig --target-platform osx-arm64 --target-dir dist", description = "Cross-compile hello-zig for osx-arm64" }
 cross-hello-osx-64 = { cmd = "PIXI_BUILD_BACKEND_OVERRIDE=pixi-build-zig=$PIXI_PROJECT_ROOT/../pixi/target/debug/pixi-build-zig pixi publish --path examples/hello-zig --target-platform osx-64 --target-dir dist", description = "Cross-compile hello-zig for osx-64" }
 cross-hello-all = { depends-on = ["build-hello", "cross-hello-aarch64", "cross-hello-win64", "cross-hello-osx-arm64", "cross-hello-osx-64"], description = "Build the full five-platform matrix" }
+# ar-zig: $CC/$AR/$RANLIB driven from build.zig (a make-style sub-build).
+build-ar = { cmd = "PIXI_BUILD_BACKEND_OVERRIDE=pixi-build-zig=$PIXI_PROJECT_ROOT/../pixi/target/debug/pixi-build-zig pixi publish --path examples/ar-zig --target-dir dist", description = "Native build of examples/ar-zig ($CC/$AR from build.zig)" }
+cross-ar-win64 = { cmd = "PIXI_BUILD_BACKEND_OVERRIDE=pixi-build-zig=$PIXI_PROJECT_ROOT/../pixi/target/debug/pixi-build-zig pixi publish --path examples/ar-zig --target-platform win-64 --target-dir dist", description = "Cross-compile ar-zig for win-64" }
+demo-ar = { cmd = "PIXI_BUILD_BACKEND_OVERRIDE=pixi-build-zig=$PIXI_PROJECT_ROOT/../pixi/target/debug/pixi-build-zig pixi run --manifest-path examples/ar-zig/pixi.toml run", description = "Build, install and run ar-zig in its workspace env" }
 
 # zlib-zig: exercises conda host dependencies (--search-prefix), C sources
 # compiled by zig's clang, and per-platform link modes.

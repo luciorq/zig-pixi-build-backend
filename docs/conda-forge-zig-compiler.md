@@ -20,6 +20,10 @@ fix; see "Update 2026-12-06".
 Re-checked 2026-12-24: `main` unchanged (0.17.1 build 1), `zig_dev` label
 at 0.18.0-dev.1926; backend behaviour changes measured against this zig;
 see "Update 2026-12-24".
+Re-checked 2026-12-31: 0.17.1 build 4 on `main` (Windows-GNU lanes,
+`--export-all-symbols` for MinGW), `zig_dev` at 0.18.0-dev.2038; macOS
+`zig ar` cannot create archives (two libc++ copies); see "Update
+2026-12-31".
 
 > **Zig upstream is on Codeberg, not GitHub.** Every `github.com/ziglang/*`
 > repository is a frozen leftover of the 2025-11-26 migration. Use
@@ -508,6 +512,44 @@ after it (188 by 2026-12-06) are newer than this nightly.
 - **zig master** `0.18.0-dev.2015+515fccac4` (LLD 23.1.4): all five
   linux-64 examples build, `NEEDED` identical to the conda-forge 0.17.1
   artifacts.
+
+## Update 2026-12-31 — 0.17.1 build 4; macOS `zig ar` broken
+
+- **Builds 2–4** (2026-12-25 → 12-30): a linux-aarch64-hosted win-64 MSVC
+  lane (build 2), unix-hosted `zig_win-64` GNU variants on linux-64 and
+  linux-aarch64 with windows-gnu linker fixups in the native Windows
+  wrapper (build 3), and `--export-all-symbols` forwarded to lld-link for
+  MinGW exe and dll (build 4; new patch `Lld.zig-mingw-export-all-symbols`,
+  opt-in through the linker flag, off by default). No other patch was added
+  or changed; the new MSVC libc activation scripts install only for
+  `-windows-msvc` cross-compiler packages and the GNU triple remap only for
+  the `zig_win-64` GNU variant, neither of which the backend uses (it runs
+  the plain `zig` package with `-Dtarget`). Effect on this testbed's artifacts, all five examples rebuilt from
+  a cleared cache on build 4 and compared with the build-1 set: identical
+  export tables (exes 0, `greet.dll` 8) and identical sizes on every
+  win-64 binary; the only differing bytes of `hello-zig.exe` are the PE
+  timestamp and PDB GUID, which lld-link derives from a content hash that
+  covers the PDB's embedded work-directory path. All example lockfiles
+  moved to build 4.
+- **macOS `zig ar` cannot create an archive** (osx-64, build 1; measured on
+  a native Intel mac): `zig ar rcs new.a x.o` fails with "unable to open
+  'new.a': No such file or directory", whatever the path or format;
+  updating an existing archive, `zig ar t`, `zig ranlib` and `zig build-lib
+  -static` work, and the official ziglang.org 0.17.1 creates the archive.
+  Cause: the conda zig binary contains a private static libc++ (4359
+  `std::__1` symbols, a local `std::generic_category()`), while the
+  shared `libLLVM.22.1.dylib` it loads links conda's `libc++.1.dylib`; the
+  ENOENT from libLLVM's `MemoryBuffer::getFile` carries the other
+  category, so llvm-ar's `EC != errc::no_such_file_or_directory` is true
+  and the create path is never taken. Other `std::error_code` comparisons
+  across that boundary are exposed the same way. Draft issue:
+  `docs/upstream/zig-feedstock-macos-zig-ar.md`.
+- **Apple `ar` + `ranlib` on ELF/COFF objects** (same mac): `ranlib` warns
+  "not a mach-o file" and writes no usable index; zig's ld.lld and lld-link
+  then report undefined symbols. `llvm-ar`/`llvm-ranlib` from conda-forge's
+  `llvm-tools` work for linux and Windows targets. The backend exports them
+  on mac build machines for non-mac targets (adding `llvm-tools`) and
+  leaves macOS targets to Apple's `ar`.
 
 ## Feedstock patches: downstream impact (measured 2026-09-30)
 

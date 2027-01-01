@@ -13,7 +13,7 @@ environments:
     - url: https://conda.anaconda.org/conda-forge/
     packages:
       linux-64-glibc-2-31:
-      - conda_source: options_zig[eb4119cd] @ .
+      - conda_source: options_zig[b3eba207] @ .
 packages:
 - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda
   build_number: 20
@@ -249,40 +249,40 @@ packages:
   run_exports: {}
   size: 51900
   timestamp: 1796195945046
-- conda: https://conda.anaconda.org/conda-forge/linux-64/zig-0.17.1-ee705bc_1.conda
-  sha256: a2e27fe34ed70a5437fc45c111858a8e4f7944a5f6364f57d8db1c24422c5aed
-  md5: cee126dfdaa9de3e2ccf10eb4ecc869c
+- conda: https://conda.anaconda.org/conda-forge/linux-64/zig-0.17.1-e9148dd_4.conda
+  sha256: 0d980c40d16343c2a55b12f9cbb850ea15b06144efabd45abc598f03b1947b88
+  md5: 3bdb12d72d716e87b6c546a54f02111c
   depends:
-  - zig_linux-64 ==0.17.1 32b9b41_1
+  - zig_linux-64 ==0.17.1 08f928b_4
   - libstdcxx >=15
   - libgcc >=15
   license: MIT AND Apache-2.0 WITH LLVM-exception AND Apache-2.0 AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND ZPL-2.1 AND LicenseRef-Public-Domain
   run_exports:
     weak:
     - zig >=0.17.1,<0.17.2.0a0
-  size: 230154
-  timestamp: 1795815880096
-- conda: https://conda.anaconda.org/conda-forge/linux-64/zig_impl_linux-64-0.17.1-409414a_1.conda
-  sha256: 984d96a28cbcb2f65627d9a4d02bae1e88ce6b194defd1b5a3aa65e623da694f
-  md5: 3165acf320c23011ad555637f40724d7
+  size: 248547
+  timestamp: 1798666487111
+- conda: https://conda.anaconda.org/conda-forge/linux-64/zig_impl_linux-64-0.17.1-409414a_4.conda
+  sha256: 1121f7fa69825556fa1ecb2e69212b2d6bf20899fa5b1adf16145c9c2882d6d1
+  md5: ca6c88772213af21ea787b1171888c88
   depends:
-  - __glibc >=2.17,<3.0.a0
   - libgcc >=15
+  - __glibc >=2.17,<3.0.a0
   - libstdcxx >=15
-  - libllvm22 >=22.1.8,<22.2.0a0
-  - libxml2
-  - zstd >=1.6.0,<1.7.0a0
   - libzlib >=1.3.2,<2.0a0
   - libclang-cpp22.1 >=22.1.8,<22.2.0a0
+  - libllvm22 >=22.1.8,<22.2.0a0
+  - zstd >=1.6.0,<1.7.0a0
+  - libxml2
   license: MIT AND Apache-2.0 WITH LLVM-exception AND Apache-2.0 AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND ZPL-2.1 AND LicenseRef-Public-Domain
   run_exports: {}
-  size: 77536226
-  timestamp: 1795815880096
-- conda: https://conda.anaconda.org/conda-forge/linux-64/zig_linux-64-0.17.1-32b9b41_1.conda
-  sha256: 640b6770b399642c72dd1930fb1d2dadcc73c48fc0be7e364cefb50253a096ed
-  md5: 06a38ca705dfc17245b3e2c277983b63
+  size: 77554251
+  timestamp: 1798666487111
+- conda: https://conda.anaconda.org/conda-forge/linux-64/zig_linux-64-0.17.1-08f928b_4.conda
+  sha256: 472bff355714ee4dbc22f71f7cac9c9c6202b2a12ef20f767286579ddbe817d8
+  md5: 4674b873f593b49e251b497b7da23124
   depends:
-  - zig_impl_linux-64 ==0.17.1 409414a_1
+  - zig_impl_linux-64 ==0.17.1 409414a_4
   - libstdcxx-devel_linux-64 15.*
   - libgcc-devel_linux-64 15.*
   - __glibc >=2.17,<3.0.a0
@@ -291,8 +291,8 @@ packages:
     strong:
     - libstdcxx >=15
     - libgcc >=15
-  size: 362482
-  timestamp: 1795815880096
+  size: 418206
+  timestamp: 1798666487111
 - conda: https://conda.anaconda.org/conda-forge/linux-64/zstd-1.6.0-h5c3369b_0.conda
   sha256: 9be09472e95d66a2785b4cea74e7705b3da1e31202d5fcf6127aaa4d8557eb61
   md5: 8002e3b2017e23ae83c2952332582a29
@@ -326,7 +326,7 @@ packages:
   run_exports: {}
   size: 20680741
   timestamp: 1797949951672
-- conda_source: options_zig[eb4119cd] @ .
+- conda_source: options_zig[b3eba207] @ .
   variants:
     __glibc: __glibc >=2.31
     target_platform: linux-64
@@ -348,9 +348,9 @@ packages:
   - conda: https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda
   - conda: https://conda.anaconda.org/conda-forge/linux-64/llvm-tools-23-23.1.7-hff5219a_0.conda
   - conda: https://conda.anaconda.org/conda-forge/linux-64/llvm-tools-23.1.7-h7148c6a_0.conda
-  - conda: https://conda.anaconda.org/conda-forge/linux-64/zig-0.17.1-ee705bc_1.conda
-  - conda: https://conda.anaconda.org/conda-forge/linux-64/zig_impl_linux-64-0.17.1-409414a_1.conda
-  - conda: https://conda.anaconda.org/conda-forge/linux-64/zig_linux-64-0.17.1-32b9b41_1.conda
+  - conda: https://conda.anaconda.org/conda-forge/linux-64/zig-0.17.1-e9148dd_4.conda
+  - conda: https://conda.anaconda.org/conda-forge/linux-64/zig_impl_linux-64-0.17.1-409414a_4.conda
+  - conda: https://conda.anaconda.org/conda-forge/linux-64/zig_linux-64-0.17.1-08f928b_4.conda
   - conda: https://conda.anaconda.org/conda-forge/linux-64/zstd-1.6.0-h5c3369b_0.conda
   - conda: https://conda.anaconda.org/conda-forge/noarch/libgcc-devel_linux-64-15.3.0-h2b852eb_110.conda
   - conda: https://conda.anaconda.org/conda-forge/noarch/libstdcxx-devel_linux-64-15.3.0-hb2c5482_110.conda

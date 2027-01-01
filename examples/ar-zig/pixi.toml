@@ -1,0 +1,32 @@
+# Test package for the C toolchain exports: build.zig compiles a C file
+# with $CC and archives it with $AR/$RANLIB, like a make or autotools
+# sub-build, then links the archive. On a linux build machine these are
+# zig cc/zig ar; on a mac build machine targeting linux or Windows the
+# backend exports llvm-ar/llvm-ranlib (from llvm-tools) instead, because
+# conda-forge's macOS zig ar cannot create archives and Apple's ar cannot
+# index ELF/COFF members.
+#
+# Built from the repo root's tasks (build-ar, cross-ar-win64), which point
+# pixi at a locally built backend via PIXI_BUILD_BACKEND_OVERRIDE.
+
+[workspace]
+channels = ["conda-forge"]
+name = "ar-zig"
+platforms = ["linux-64", "linux-aarch64", "osx-64", "osx-arm64", "win-64"]
+version = "0.1.0"
+preview = ["pixi-build"]
+
+[dependencies]
+ar_zig = { path = "." }
+
+[tasks]
+run = "ar-zig"
+
+# name/version come from build.zig.zon.
+[package]
+
+[package.build]
+backend = { name = "pixi-build-zig", version = "*" }
+
+[package.build-dependencies]
+zig = "0.17.*"

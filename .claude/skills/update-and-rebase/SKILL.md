@@ -159,8 +159,9 @@ pixi run cross-zlib-all         # 5 platforms
 rm -rf examples/*/.pixi/bld
 pixi run build-zon-dep && pixi run cross-zon-dep-win64
 pixi run build-greet   && pixi run cross-greet-win64
+pixi run build-ar      && pixi run cross-ar-win64
 rm -rf examples/*/.pixi/bld examples/*/*/.pixi/bld
-ls dist | wc -l                 # expect 16 (17 after demo-options)
+ls dist | wc -l                 # expect 18 (19 after demo-options)
 bash scripts/verify-artifacts.sh | tee "$SCRATCH/verify.out"
 ```
 
@@ -170,7 +171,7 @@ linux package depends on `__glibc >=2.28`, every osx package on
 stamped `minos 13.0` (`llvm-objdump --macho --private-headers`, LC_BUILD_VERSION).
 
 Apply the same greps CI uses on `verify.out` (from
-`.github/workflows/matrix.yml`, step "Verify artifact layouts"): the seven
+`.github/workflows/matrix.yml`, step "Verify artifact layouts"): the eight
 `Library/...` Windows paths, `ELF 64-bit LSB executable, ARM aarch64`,
 `Mach-O 64-bit arm64`, `Mach-O 64-bit x86_64`, `PE32+ executable`. Then
 the two checks CI runs after it, both must exit 0:
@@ -193,6 +194,7 @@ Then the demos, one at a time, each grepping its expected line:
 | `pixi run demo-zlib` | `zlib .* on x86_64-linux` |
 | `pixi run demo-zon-dep` | `greetings from a zon dependency on x86_64-linux` |
 | `pixi run demo-greet` | `hello from libgreet on x86_64-linux` |
+| `pixi run demo-ar` | `add(2, 3) = 5 on x86_64-linux` |
 
 Then the upstream-zig comparison (fetches the sha-verified official
 tarball into `.cache/upstream-zig/`, builds the linux-64 examples with it,
@@ -236,8 +238,8 @@ throwaway package with `zig fetch --save=<n> file://<tarball>` and check
 that its source tree stays free of `zig-pkg/` after `pixi publish`.
 
 **Bumping the zig pin** (when conda-forge `main` carries the new version):
-change `zig = "0.N.*"` in all six example manifests (hello, zlib, zon-dep,
-libgreet, greet-cli, options-zig — the last one is mirrored in the backend
+change `zig = "0.N.*"` in all seven example manifests (hello, zlib,
+zon-dep, libgreet, greet-cli, ar, options-zig — the last one is mirrored in the backend
 doc's "Full example", keep them identical), the `UPSTREAM_ZIG_VERSION`
 default in `scripts/compare-upstream-zig.sh`, and the 0.N references in
 `../pixi/docs/build/backends/pixi-build-zig.md` and the crate's test
@@ -246,7 +248,7 @@ env from the pin but never updates the workspace `pixi.lock`, which would
 otherwise keep naming the old zig:
 
 ```sh
-for m in examples/hello-zig examples/zlib-zig examples/zon-dep-zig examples/greet-zig examples/options-zig; do
+for m in examples/hello-zig examples/zlib-zig examples/zon-dep-zig examples/greet-zig examples/ar-zig examples/options-zig; do
   PIXI_BUILD_BACKEND_OVERRIDE=pixi-build-zig=$PWD/../pixi/target/debug/pixi-build-zig pixi lock --manifest-path $m/pixi.toml
 done
 ```
@@ -325,9 +327,14 @@ gh run view <run-id> --repo luciorq/zig-pixi-build-backend --json status,conclus
   --jq '"\(.status) \(.conclusion)", (.jobs[] | "\(.conclusion // .status)\t\(.name)")'
 ```
 
-Expect six green jobs: `build matrix (linux-64)`, `compare against
-upstream zig (linux-64)`, `execute on macOS arm64`, `execute on Windows x64`,
-`execute on linux aarch64`, `execute on macOS x86_64`. Runners are pinned
+Expect seven green jobs: `build matrix (linux-64)`, `compare against
+upstream zig (linux-64)`, `build on macOS arm64`, `execute on macOS arm64`,
+`execute on Windows x64`, `execute on linux aarch64`, `execute on macOS
+x86_64`. `build on macOS arm64` is the only coverage of a mac build
+machine (native builds, and `AR=llvm-ar` for linux/Windows targets); a
+conda-forge zig whose macOS `zig ar` can create archives again
+(`docs/upstream/zig-feedstock-macos-zig-ar.md`) could go back to `zig ar`
+there, re-measure before changing `archiver_for`. Runners are pinned
 (ubuntu-26.04, ubuntu-26.04-arm, macos-26, macos-26-intel, windows-2025;
 actionlint's label list does not know the 26.04 ones yet, run it with
 `-ignore 'label "ubuntu-26.04(-arm)?" is unknown'`) and so is pixi
